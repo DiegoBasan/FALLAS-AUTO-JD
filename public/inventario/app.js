@@ -154,17 +154,26 @@ function formCont(g, t){
 function vInicio(){
   const bajos = S.items.filter(bajo);
   const lst = filtrar(S.items);
-  return `${contHTML('puntas')}${contHTML('interposers')}<div class="cols"><div class="card">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
+  const piezas = S.items.reduce((a, it) => a + (+it.cant || 0), 0);
+  const puntasB = Object.values(S.puntas || {}).reduce((a, v) => a + (+v.b || 0), 0);
+  const kpi = [['Materiales', S.items.length, ''], ['Piezas en stock', piezas, ''], ['Con poco stock', bajos.length, bajos.length ? 'mal' : ''], ['Puntas buenas', puntasB, '']];
+  return `<div class="dash">
+    <div class="d-kpi">${kpi.map(([n, v, c]) => `<div class="kpi ${c}"><span>${n}</span><b>${v}</b></div>`).join('')}</div>
+    <div class="d-side">${contHTML('puntas')}${contHTML('interposers')}
+      <div class="card d-mov"><b style="font-size:16px">Últimos movimientos</b>${S.ultimos.length ? S.ultimos.slice(0,6).map(movHTML).join('') : '<div class="empty">Sin movimientos todavía.</div>'}
+        <div style="margin-top:8px"><button class="btn" data-v="historial">Ver historial completo ›</button></div></div></div>
+    <div class="d-acc card">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
       <div class="acc">${S.permisos.editar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
         <button class="re" data-a="retiro"><i>−</i><b>Retirar</b><small>Sacar piezas</small></button>
         ${S.permisos.editar?'<button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button>':''}</div>
       <button class="undo" data-a="deshacer">↩ Deshacer mi último retiro</button></div>
-    <div class="card"><b style="font-size:16px">Últimos movimientos</b>${S.ultimos.length ? S.ultimos.slice(0,6).map(movHTML).join('') : '<div class="empty">Sin movimientos todavía.</div>'}
-      <div style="margin-top:8px"><button class="btn" data-v="historial">Ver historial completo ›</button></div></div></div>
-    ${bajos.length?`<div class="card" style="border-color:rgba(229,72,77,.4)"><b style="color:#C2292E">⚠ ${bajos.length} con poco stock</b><div class="lst" style="margin-top:8px">${bajos.slice(0,5).map(itemHTML).join('')}</div></div>`:''}
-    <h3 class="lb">Material (${lst.length})</h3>${chipsLinea()}<div class="lst">${lst.slice(0,60).map(itemHTML).join('') || vacio()}</div>
-    ${lst.length>60?`<div style="margin-top:10px"><button class="btn" data-v="buscar">Ver los ${lst.length} en Búsqueda ›</button></div>`:''}`;
+    <div class="d-lista">
+      ${bajos.length?`<div class="card" style="border-color:rgba(229,72,77,.4)"><b style="color:#C2292E">⚠ ${bajos.length} con poco stock</b><div class="lst" style="margin-top:8px">${bajos.slice(0,5).map(itemHTML).join('')}</div></div>`:''}
+      <h3 class="lb">Material (${lst.length})</h3>${chipsLinea()}<div class="lst">${lst.slice(0,60).map(itemHTML).join('') || vacio()}</div>
+      ${lst.length>60?`<div style="margin-top:10px"><button class="btn" data-v="buscar">Ver los ${lst.length} en Búsqueda ›</button></div>`:''}
+    </div></div>`;
 }
+
 const vacio = () => `<div class="empty">${S.items.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay material. ' + (S.permisos.editar ? 'Toca <b>Agregar</b> para empezar.' : '')}</div>`;
 function vBuscar(){
   const modos = `<div class="pick" style="margin-bottom:12px"><button data-modo="lista" class="${modoBusq==='lista'?'on':''}">☰ Lista</button><button data-modo="foto" class="${modoBusq==='foto'?'on':''}">🖼 Por foto</button></div>`;

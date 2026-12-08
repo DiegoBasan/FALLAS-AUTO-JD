@@ -92,7 +92,39 @@ h3.lb{margin:22px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .blk img{width:100%;max-height:44vh;object-fit:contain;border-radius:14px;background:var(--surface2)}
 .up{font-size:12.5px;font-weight:700;color:var(--ink2)}
 body.editing .gnav{display:none!important}
-.addbar{position:fixed;left:var(--nav-side);right:var(--nav-side);bottom:var(--nav-gap);z-index:40;height:var(--nav-pill);display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:999px;
+/* flujo paso a paso */
+.intro{display:grid;gap:8px;margin-bottom:12px}
+.stepcard{background:var(--surface);border:2px solid var(--line);border-radius:24px;padding:16px;display:grid;gap:12px}
+.stepcard.hecho{border-color:rgba(34,160,107,.55);background:color-mix(in srgb,#22A06B 7%,var(--surface))}
+.stepcard .sn{font-size:12.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.stepcard .stx{font-size:21px;line-height:1.35;font-weight:700;white-space:pre-wrap;overflow-wrap:anywhere}
+.stepcard .nota{font-size:15px}
+.stepcard .fg img,.stepcard .vloop{width:100%;max-height:52vh;object-fit:contain;border-radius:16px;background:var(--surface2);display:block}
+.btnrow{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px}
+.btnrow .btn{height:54px;font-size:15px;padding:0 8px}
+.btnrow .btn.ok{background:#22A06B;color:#fff;border-color:transparent;font-size:16px}
+.btnrow .btn:disabled{opacity:.35}
+.dots{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}
+.dotp{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);color:var(--ink2);font:inherit;font-weight:800;font-size:13px;cursor:pointer}
+.dotp.ok{background:#22A06B;border-color:#22A06B;color:#fff}
+.dotp.on{outline:2.5px solid var(--ink);outline-offset:2px}
+.listo{margin-top:10px;padding:12px 14px;border-radius:16px;background:rgba(34,160,107,.12);color:#17744D;font-weight:700;font-size:14.5px}
+:root[data-theme="dark"] .listo{color:#4cc27f}
+.paso{cursor:pointer}
+.paso.actual{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink) inset}
+.paso .bx{font-size:16px}
+.tbtn{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.tiles .tile.tbtn{border:1px solid var(--line)}
+.tiles .tile.tbtn.rojo{border-color:rgba(229,72,77,.45)}
+.hoja{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.hpp{background:var(--surface);width:min(520px,100%);border-radius:26px 26px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));display:grid;gap:12px}
+@media(min-width:800px){.hoja{align-items:center}.hpp{border-radius:26px}}
+.hpp h2{margin:0;font-size:19px}.hpp .sub{font-size:13.5px;color:var(--ink2)}
+.hpp input[type=date]{width:100%;box-sizing:border-box;height:56px;border-radius:16px;border:1.5px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:18px;padding:0 14px}
+.hpp .acts{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.hpp .acts .btn{height:52px}
+.addbar button{font-size:10.5px}
+.addbar{position:fixed;left:var(--nav-side);right:var(--nav-side);bottom:var(--nav-gap);z-index:40;height:var(--nav-pill);display:grid;grid-template-columns:repeat(4,1fr);padding:4px;border-radius:999px;
   background:var(--glass);-webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
 :root[data-theme="dark"] .addbar{border-color:transparent}
 .addbar button{border:0;background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:999px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
@@ -100,14 +132,17 @@ body.editing .gnav{display:none!important}
 .addbar button:active{background:var(--glass-on)}
 @media(min-width:900px){.addbar{max-width:420px;left:50%;right:auto;width:420px;transform:translateX(-50%)}}
 .err{color:var(--fail);font-size:14px;font-weight:600;margin-top:8px}
+.blk video{width:100%;max-height:44vh;object-fit:contain;border-radius:14px;background:var(--surface2);display:block}
 .toast{position:fixed;left:50%;bottom:calc(var(--fab-b) + 10px);transform:translateX(-50%);z-index:90;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;font-size:14px;box-shadow:0 10px 28px rgba(0,0,0,.25)}
 </style></head><body><main id="out"><div class="vacio">Cargando…</div></main>
 <nav class="addbar" id="addbar" hidden>
   <button data-add="txt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Texto</button>
+  <button data-add="vid"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10 5-3v10l-5-3"/></svg>Video</button>
   <button data-add="cam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-3l-2-3H9L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>Cámara</button>
   <button data-add="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></svg>Galería</button>
 </nav>
 <input id="camIn" type="file" accept="image/*" capture="environment" hidden>
-<input id="libIn" type="file" accept="image/*" multiple hidden>
+<input id="vidIn" type="file" accept="video/*" capture="environment" hidden>
+<input id="libIn" type="file" accept="image/*,video/*" multiple hidden>
 <script type="module" src="app.js"></script>
 </body></html>

@@ -49,7 +49,7 @@ export async function mant(req: Request, ruta: string[], s: Sesion, admin: boole
       const b = await body();
       const bloques = (Array.isArray(b.bloques) ? b.bloques : []).slice(0, 150).map((x: any) => {
         const t = ["paso", "nota", "foto"].includes(x?.t) ? x.t : "paso";
-        return t === "foto" ? { t, foto: txt(x.foto, 60).replace(/[^\w-]/g, ""), cap: txt(x.cap, 300) } : { t, txt: txt(x.txt, 2000) };
+        return t === "foto" ? { t, foto: txt(x.foto, 60).replace(/[^\w-]/g, ""), cap: txt(x.cap, 300), video: !!x.video } : { t, txt: txt(x.txt, 2000) };
       }).filter((x: any) => (x.t === "foto" ? x.foto : x.txt));
       const d = await leer(id);
       d.checklist = { bloques, act: new Date().toISOString(), por: s.nombre };
@@ -75,6 +75,16 @@ export async function mant(req: Request, ruta: string[], s: Sesion, admin: boole
       await st().setJSON(`est/${id}`, d);
       await historial(id, "backup", { nota: d.backup.nota }, s);
       return json({ ok: true, backup: d.backup });
+    }
+    if (a === "etiqueta" && M === "POST") {   // la fecha que dice la etiqueta (cualquiera con cuenta de técnico o más)
+      if (!admin && rango(s.nivel) < rango("tecnico")) return err("Tu nivel no puede cambiar la etiqueta.", 403);
+      const b = await body(); const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.fecha || ""));
+      if (!m) return err("Fecha inválida.");
+      const t = Date.UTC(+m[1], +m[2] - 1, +m[3] + 1, 5, 59);   // 23:59 del día, hora de la planta (UTC-6)
+      const d = await leer(id); d.etiqueta = t;
+      await st().setJSON(`est/${id}`, d);
+      await historial(id, "etiqueta", { fecha: String(b.fecha) }, s);
+      return json({ ok: true, etiqueta: t });
     }
     return err("Ruta no encontrada.", 404);
   } catch (e: any) { return err(e?.message || "Error"); }

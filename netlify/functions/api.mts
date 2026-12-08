@@ -183,9 +183,10 @@ export default async (req: Request, context: Context) => {
   /* subir una foto suelta (la usan las instrucciones; se manda una por una para no hacer envíos enormes) */
   if (r0 === "foto" && !r1 && M === "POST") {
     const { foto } = await body();
-    if (!(typeof foto === "string" && foto.startsWith("data:image/"))) return err("Foto inválida.");
+    const esVideo = typeof foto === "string" && foto.startsWith("data:video/");
+    if (!(typeof foto === "string" && (foto.startsWith("data:image/") || esVideo))) return err("Foto inválida.");
     const bytes = Uint8Array.from(atob(foto.split(",")[1] || ""), c => c.charCodeAt(0));
-    if (bytes.length > 3_500_000) return err("La foto es muy pesada (máx. 3.5 MB).");
+    if (bytes.length > (esVideo ? 4_000_000 : 3_500_000)) return err(esVideo ? "El video es muy pesado (máx. 4 MB; graba un clip más corto)." : "La foto es muy pesada (máx. 3.5 MB).");
     const fid = id();
     await st("fotos").set(fid, new Blob([bytes], { type: foto.slice(5, foto.indexOf(";")) || "image/jpeg" }), { metadata: { num: s.num } });
     return json({ ok: true, id: fid }, 201);
