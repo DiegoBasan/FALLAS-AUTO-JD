@@ -93,7 +93,7 @@ function itemHTML(it){
     <small>📍 ${esc(lugarTxt(it) || 'Sin lugar')}${it.lineas?.length?' · '+esc(it.lineas.join(', ')):''}</small></span>
     <span class="q2"><b>${it.cant}</b><br><span>pzas</span></span></div>`;
 }
-const MV = {alta:['＋','Alta'], entrada:['＋','Entrada'], retiro:['−','Retiro'], edicion:['✎','Edición'], baja:['✕','Baja'], deshacer:['↩','Deshecho'], config:['⚙','Configuración']};
+const MV = {interposer:['⇄','Interposer'], alta:['＋','Alta'], entrada:['＋','Entrada'], retiro:['−','Retiro'], edicion:['✎','Edición'], baja:['✕','Baja'], deshacer:['↩','Deshecho'], config:['⚙','Configuración']};
 function movHTML(m){
   const [k, t] = MV[m.tipo] || ['•', m.tipo];
   const d = m.delta ? ` <b style="display:inline;color:${m.delta>0?'#17744D':'#A35B00'}">${m.delta>0?'+':''}${m.delta}</b>` : '';
@@ -110,11 +110,44 @@ const chipsLinea = () => `<div class="chips">${['', ...S.config.lineas].map(l=>`
 const ESC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
 const caja = (id, ph) => `<div class="q">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}<input id="${id}" placeholder="${ph}" value="${esc(id==='qq'?F.q:'')}" autocomplete="off"><button class="scan" data-a="scan" data-para="${id}" aria-label="Escanear código">${ESC_IC}</button></div>`;
 
+/* ---------- contador de interposers (buenos / malos) ---------- */
+const IP = [['elk','ELK','interposer-elk'],['scorpion','Scorpion','interposer-moose-scorpion'],['moose','Moose','interposer-moose-scorpion'],['gecko','Gecko','interposer-gecko']];
+function ipHTML(){
+  const ip = S.interposers || {};
+  return `<div class="card ipc"><div class="ipt"><b>Interposers</b><span>Toca uno para actualizar</span></div><div class="ipg">${IP.map(([k, n, img]) => { const v = ip[k] || {b:0, m:0};
+    return `<button type="button" data-ip="${k}"><img src="/inventario/img/${img}.png" alt=""><b>${n}</b><span class="ipn"><i class="ok">${v.b}<small>buenos</small></i><i class="ko">${v.m}<small>malos</small></i></span></button>`; }).join('')}</div></div>`;
+}
+function formIP(k){
+  const [, n, img] = IP.find(x => x[0] === k), v0 = {...(S.interposers?.[k] || {b:0, m:0})}; let v = {...v0};
+  const el = hoja(`<div style="display:flex;gap:14px;align-items:center"><img src="/inventario/img/${img}.png" alt="" style="width:84px;background:#f4f6f8;border-radius:16px;padding:6px"><div><h2>Interposer ${n}</h2><div class="sub">Cuenta lo que hay físicamente</div></div></div>
+    <label>Buenos</label><div class="qty"><button type="button" data-d="b:-1">−</button><input id="ipb" type="number" min="0" inputmode="numeric" value="${v.b}"><button type="button" data-d="b:1">＋</button></div>
+    <label>Malos</label><div class="qty"><button type="button" data-d="m:-1">−</button><input id="ipm" type="number" min="0" inputmode="numeric" value="${v.m}"><button type="button" data-d="m:1">＋</button></div>
+    ${S.permisos.editar ? `<div class="row2" style="margin-top:12px"><button type="button" class="btn" data-mv="b2m">Pasar 1 bueno → malo</button></div>` : ''}
+    <label>Nota (opcional)</label><input id="ipn" placeholder="Ej. se dañó en Kasalis Moose, llegaron de reparación…">
+    <div class="err" id="fe"></div><div class="acts"><button data-x>Cerrar</button>${S.permisos.editar ? '<button class="ok" id="fok">Guardar</button>' : ''}</div>
+    ${S.permisos.editar ? '' : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}`, async (e, el) => {
+    const d = e.target.closest('[data-d]'); if(d){ const [c, x] = d.dataset.d.split(':'); const i = el.querySelector(c === 'b' ? '#ipb' : '#ipm'); i.value = Math.max(0, (+i.value || 0) + (+x)); return; }
+    const mv = e.target.closest('[data-mv]');
+    if(mv){ try{ const r = await api('interposer', {method:'POST', body: JSON.stringify({tipo:k, mover:'b2m', nota: el.querySelector('#ipn').value})}); S.interposers = r.interposers; el.remove(); toast(`Interposer ${n}: 1 bueno → malo`); pintar(); }catch(err){ el.querySelector('#fe').textContent = err.message; } return; }
+    if(e.target.id === 'fok'){
+      const b = Math.max(0, +el.querySelector('#ipb').value || 0), m = Math.max(0, +el.querySelector('#ipm').value || 0), nota = el.querySelector('#ipn').value;
+      if(b === v0.b && m === v0.m){ el.remove(); return; }
+      e.target.disabled = true;
+      try{
+        let r;
+        if(b !== v0.b) r = await api('interposer', {method:'POST', body: JSON.stringify({tipo:k, campo:'b', delta: b - v0.b, nota})});
+        if(m !== v0.m) r = await api('interposer', {method:'POST', body: JSON.stringify({tipo:k, campo:'m', delta: m - v0.m, nota})});
+        S.interposers = r.interposers; el.remove(); toast(`Interposer ${n} actualizado`); pintar();
+      }catch(err){ el.querySelector('#fe').textContent = err.message; e.target.disabled = false; }
+    }
+  });
+}
+
 /* ---------- vistas ---------- */
 function vInicio(){
   const bajos = S.items.filter(bajo);
   const lst = filtrar(S.items);
-  return `<div class="cols"><div class="card">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
+  return `${ipHTML()}<div class="cols"><div class="card">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
       <div class="acc">${S.permisos.editar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
         <button class="re" data-a="retiro"><i>−</i><b>Retirar</b><small>Sacar piezas</small></button>
         ${S.permisos.editar?'<button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button>':''}</div>
@@ -316,6 +349,7 @@ $('out').addEventListener('click', async e => {
   const ln = e.target.closest('[data-linea]'); if(ln){ F.linea = ln.dataset.linea; return pintar(); }
   const mo = e.target.closest('[data-modo]'); if(mo){ modoBusq = mo.dataset.modo; return pintar(); }
   const gf = e.target.closest('[data-gf]'); if(gf){ gavFoto = gf.dataset.gf; pintar(); return window.scrollTo(0,0); }
+  const ipb = e.target.closest('[data-ip]'); if(ipb) return formIP(ipb.dataset.ip);
   const it = e.target.closest('[data-it]');
   if(it){ if(lote){ lote.has(it.dataset.it) ? lote.delete(it.dataset.it) : lote.add(it.dataset.it); return pintar(); } return verItem(it.dataset.it); }
   const a = e.target.closest('[data-a]'); if(!a) return;

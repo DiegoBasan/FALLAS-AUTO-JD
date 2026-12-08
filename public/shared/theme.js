@@ -23,5 +23,5 @@
   if(document.head) barra(get()); else document.addEventListener('DOMContentLoaded', function(){ barra(get()); });
   document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-theme-toggle]'); if(b){ e.preventDefault(); toggle(); } });
   document.addEventListener('DOMContentLoaded',paint);
-  window.JDTheme={get:get,set:set,toggle:toggle};
+  window.JDTheme={get:get,set:set,toggle:toggle,paint:paint};
 })();

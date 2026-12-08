@@ -44,6 +44,14 @@ h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;
 .maq a i{width:10px;height:10px;border-radius:50%;background:var(--c)}
 .yo{margin-top:24px;padding:14px 16px;border-radius:20px;border:1.5px dashed var(--line);color:var(--ink2);font-size:13.5px;line-height:1.5}
 @media (min-width:700px){ .tiles{grid-template-columns:repeat(4,1fr)} .tile.big{grid-column:span 2} }
+.otros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (min-width:700px){ .otros{grid-template-columns:repeat(4,1fr)} }
+.mini{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;gap:0 10px;align-items:center;padding:10px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.mini:active{transform:scale(.97)}
+.mini .ic{grid-row:1/3;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:var(--c)}
+.mini .ic svg{width:19px;height:19px}
+.mini b{font-size:14px;line-height:1.2}
+.mini small{font-size:11.5px;color:var(--ink2);line-height:1.3}
 </style></head><body>
 <main>
   <div class="top"><div><div class="hola" id="hola">JD Fallas</div><h1>¿Qué está fallando?</h1></div><button class="round" data-theme-toggle></button></div>
@@ -60,10 +68,7 @@ h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;
     <a class="tile big" href="/fallas-linea/" style="--c:#2F6BFF"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="5" height="6" rx="1.2"/><rect x="9.5" y="9" width="5" height="6" rx="1.2"/><rect x="16.5" y="9" width="5" height="6" rx="1.2"/><path d="M2 19h20"/></svg></span><span class="t"><b>Fallas de línea</b><small>Gecko, Moose, Scorpion y hornos</small></span><span class="go">›</span></a>
     <a class="tile big" href="/inventario/" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg></span><span class="t"><b>Inventario de spare</b><small>Dónde está, cuánto hay, quién lo sacó</small></span><span class="go">›</span></a>
     <a class="tile big" href="/mrb/" style="--c:#E5484D"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span><span class="t"><b>MRB · Scrap</b><small>Registrar lo que se tira y ver métricas por turno</small></span><span class="go">›</span></a>
-    <a class="tile" href="/docs/" style="--c:#8A8A90"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><b>Documentos</b><small>Manual, códigos de error, parámetros</small></a>
-    <a class="tile" href="/buscador-kasalis/#guias" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></span><b>Guías Kasalis</b><small>Paso a paso del programa</small></a>
-    <a class="tile" href="/fallas-linea/#procesos" style="--c:#F08C00"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span><b>Procesos de línea</b><small>DELO, hornos, recetas, fixturas</small></a>
-    <a class="tile" id="adm" href="/admin/" style="--c:#141416" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Panel admin</b><small>Aportaciones, actividad y usuarios</small></a>
+    <a class="tile big" href="/mantenimiento/" style="--c:#3E63DD"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span><span class="t"><b>Mantenimientos</b><small>Checklist por estación, etiqueta y backup</small></span><span class="go">›</span></a>
   </div>
 
   <h3 class="lb">Ir directo a una línea</h3>
@@ -74,6 +79,15 @@ h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;
     <a href="/fallas-linea/?f=scorpion" style="--c:#2F6BFF"><i></i>Scorpion</a>
     <a href="/fallas-linea/?f=horno" style="--c:#8A8A90"><i></i>Hornos</a>
     <a href="/fallas-linea/?f=general" style="--c:#5E6B78"><i></i>General</a>
+  </div>
+
+
+  <h3 class="lb">Consulta y administración</h3>
+  <div class="otros">
+    <a class="mini" href="/docs/" style="--c:#8A8A90"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><b>Documentos</b><small>Manual, códigos de error, parámetros</small></a>
+    <a class="mini" href="/buscador-kasalis/#guias" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></span><b>Guías Kasalis</b><small>Paso a paso del programa</small></a>
+    <a class="mini" href="/fallas-linea/#procesos" style="--c:#F08C00"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span><b>Procesos de línea</b><small>DELO, hornos, recetas, fixturas</small></a>
+    <a class="mini" id="adm" href="/admin/" style="--c:#141416" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Panel admin</b><small>Aportaciones, actividad y usuarios</small></a>
   </div>
 
   <div class="yo" id="yoBox">¿Ves algo que falte o no cuadre en una falla? Usa <b>＋ Aportar</b> ahí mismo.</div>

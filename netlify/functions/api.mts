@@ -13,6 +13,7 @@ import { COOKIE, NIVELES, rango, firmar, verificar, hashPin, checkPin, esAdmin, 
 import { secreto } from "../lib/secreto.mts";
 import { inv } from "../lib/inv.mts";
 import { mrb } from "../lib/mrb.mts";
+import { mant } from "../lib/mant.mts";
 const ADMIN_NUM = () => Netlify.env.get("ADMIN_NUM") || ""; // solo para recrear el primer admin si se pierde (variable de entorno)
 
 const DIAS_SESION = 180;   // app en el celular: que no pida entrar seguido
@@ -96,7 +97,8 @@ export default async (req: Request, context: Context) => {
   if (!s) return err("Sesión vencida. Vuelve a entrar.", 401);
   const admin = esAdmin(s);
   if (r0 === "inv") return inv(req, ruta.split("/").slice(1), s, admin);
-  if (r0 === "mrb") return mrb(req, ruta.split("/").slice(1), s, admin);   // registro de scrap (netlify/lib/mrb.mts)   // inventario de spare (netlify/lib/inv.mts)
+  if (r0 === "mrb") return mrb(req, ruta.split("/").slice(1), s, admin);
+  if (r0 === "mant") return mant(req, ruta.split("/").slice(1), s, admin);   // mantenimientos por estación (netlify/lib/mant.mts)   // registro de scrap (netlify/lib/mrb.mts)   // inventario de spare (netlify/lib/inv.mts)
 
   if (r0 === "yo") {
     // si al usuario lo borraron o desactivaron, su sesión deja de servir

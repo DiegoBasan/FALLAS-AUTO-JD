@@ -1,0 +1,81 @@
+/* Mantenimientos por estación: checklist (pasos, notas y fotos) que hace ingeniería, la gente lo sigue y lo marca,
+   y al terminar queda la fecha del último mantenimiento y la de la etiqueta (vence al mes). También el último backup.
+   Todo bajo /api/mant/*. Blobs "mant" (con "-prueba" fuera de producción, ver entorno.mts):
+     est/<id>      → { checklist:{bloques, act, por}, ultimo:{t, num, nombre, hechos, total, nota}, etiqueta (t de vencimiento), backup:{t, num, nombre} }
+     h/<id>/<t36>  → historial { tipo: mant | backup | checklist, t, num, nombre, ... }
+   Permisos: ver, marcar y terminar mantenimiento, registrar backup = cualquiera con cuenta · editar checklist = ingeniero o más. */
+import { rango, type Sesion } from "./auth.mts";
+import { store } from "./entorno.mts";
+
+export const ESTACIONES = [
+  "front-assy-scorpion", "final-assy-scorpion", "lens-adapter-moose-scorpion", "back-assy-moose-scorpion",
+  "front-assy-moose", "final-assy-moose", "brackets-assy-moose",
+  "lens-adapter-gecko", "ampseal-attach-gecko", "bottom-attach-gecko", "leds-attach-gecko", "moisture-absorber-gecko", "final-assy-gecko", "cartridge-attach-gecko", "gasket-attach-gecko",
+  "lens-adapter-elk", "front-assy-elk", "final-assy-elk",
+  "housing-attach-infurrow", "camera-attach-infurrow", "brackets-assy-infurrow",
+  "dispensing-alignment-1", "dispensing-alignment-2", "dogbone-scorpion",
+];
+const st = () => store("mant");
+const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const err = (m: string, s = 400) => json({ error: m }, s);
+const txt = (v: unknown, max = 300) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, max);
+const unMes = (t: number) => { const d = new Date(t); d.setUTCMonth(d.getUTCMonth() + 1); return d.getTime(); };
+
+async function leer(id: string) { return ((await st().get(`est/${id}`, { type: "json" })) as any) || { checklist: { bloques: [] } }; }
+async function historial(id: string, tipo: string, d: Record<string, unknown>, s: Sesion) {
+  const t = Date.now(); await st().setJSON(`h/${id}/${t.toString(36)}`, { tipo, t, num: s.num, nombre: s.nombre, ...d });
+}
+
+export async function mant(req: Request, ruta: string[], s: Sesion, admin: boolean): Promise<Response> {
+  const [a, id] = ruta; const M = req.method;
+  const body = async () => { try { return await req.json(); } catch { return {}; } };
+  const editor = admin || rango(s.nivel) >= rango("ingeniero");
+  try {
+    if (a === "estado" && M === "GET") {   // resumen de todas las estaciones para la pantalla principal
+      const est = await Promise.all(ESTACIONES.map(async e => { const d = await leer(e);
+        return { id: e, pasos: (d.checklist?.bloques || []).filter((b: any) => b.t === "paso").length, ultimo: d.ultimo || null, etiqueta: d.etiqueta || null, backup: d.backup || null }; }));
+      return json({ estaciones: est, editor });
+    }
+    if (!ESTACIONES.includes(id)) return err("Estación desconocida.", 404);
+    if (a === "est" && M === "GET") {
+      const d = await leer(id);
+      const { blobs } = await st().list({ prefix: `h/${id}/` });
+      const keys = blobs.map(b => b.key).sort().reverse().slice(0, 30);
+      const hist = (await Promise.all(keys.map(k => st().get(k, { type: "json" })))).filter(Boolean);
+      return json({ ...d, historial: hist, editor });
+    }
+    if (a === "checklist" && M === "POST") {
+      if (!editor) return err("Solo ingeniería puede editar el checklist.", 403);
+      const b = await body();
+      const bloques = (Array.isArray(b.bloques) ? b.bloques : []).slice(0, 150).map((x: any) => {
+        const t = ["paso", "nota", "foto"].includes(x?.t) ? x.t : "paso";
+        return t === "foto" ? { t, foto: txt(x.foto, 60).replace(/[^\w-]/g, ""), cap: txt(x.cap, 300) } : { t, txt: txt(x.txt, 2000) };
+      }).filter((x: any) => (x.t === "foto" ? x.foto : x.txt));
+      const d = await leer(id);
+      d.checklist = { bloques, act: new Date().toISOString(), por: s.nombre };
+      await st().setJSON(`est/${id}`, d);
+      await historial(id, "checklist", { pasos: bloques.filter((x: any) => x.t === "paso").length }, s);
+      return json({ ok: true, checklist: d.checklist });
+    }
+    if (a === "realizar" && M === "POST") {
+      const b = await body();
+      const d = await leer(id), total = (d.checklist?.bloques || []).filter((x: any) => x.t === "paso").length;
+      const hechos = Math.max(0, Math.min(total, Math.round(Number(b.hechos) || 0)));
+      const t = Date.now();
+      d.ultimo = { t, num: s.num, nombre: s.nombre, hechos, total, nota: txt(b.nota, 500) };
+      d.etiqueta = unMes(t);   // la etiqueta de mantenimiento vence al mes
+      await st().setJSON(`est/${id}`, d);
+      await historial(id, "mant", { hechos, total, nota: d.ultimo.nota, etiqueta: d.etiqueta }, s);
+      return json({ ok: true, ultimo: d.ultimo, etiqueta: d.etiqueta });
+    }
+    if (a === "backup" && M === "POST") {
+      const b = await body();
+      const d = await leer(id), t = Date.now();
+      d.backup = { t, num: s.num, nombre: s.nombre, nota: txt(b.nota, 300) };
+      await st().setJSON(`est/${id}`, d);
+      await historial(id, "backup", { nota: d.backup.nota }, s);
+      return json({ ok: true, backup: d.backup });
+    }
+    return err("Ruta no encontrada.", 404);
+  } catch (e: any) { return err(e?.message || "Error"); }
+}

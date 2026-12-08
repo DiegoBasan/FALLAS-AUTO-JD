@@ -3,6 +3,7 @@
      doc      → { seq, items: { <id>: Item } }   (un solo documento; se escribe con etag para no pisar cambios)
      config   → { categorias, lineas, gavetas }   (gaveta = {id, n, tipo: piso | reja | maquina}; dibujo fijo, sin niveles)
      importado → marca de la importación única del Excel anterior (ya no se puede repetir)
+     interposers → { elk:{b,m}, scorpion:{b,m}, moose:{b,m}, gecko:{b,m} }  (b = buenos, m = malos)
      m/<YYYY-MM>/<t36>-<r>  → movimiento (alta, entrada, retiro, edicion, baja, deshacer)
    Permisos: ver y retirar = cualquiera con cuenta · agregar / entrada / editar = técnico o más · eliminar y configuración = admin. */
 import { getStore } from "@netlify/blobs";
@@ -16,6 +17,8 @@ type Item = {
 type Doc = { seq: number; items: Record<string, Item> };
 
 const TIPOS_GAV = ["piso", "reja", "maquina"];
+const IP_TIPOS = ["elk", "scorpion", "moose", "gecko"];
+const IP_BASE = () => Object.fromEntries(IP_TIPOS.map(t => [t, { b: 0, m: 0 }]));
 const IMPORT_HASH = "2767db6fd1a9e4ff3d7bd6ec0726c430362f7ffd55b453c30f69f5d05510879c";
 export const CONFIG_BASE = {
   categorias: ["Sensores", "Neumática", "Control (PLC / drivers)", "Cables", "PC / cómputo", "Fixtura", "Torque", "Keyence / visión",
@@ -99,8 +102,8 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
   const body = async () => { try { return await req.json(); } catch { return {}; } };
   try {
     if (a === "estado" && M === "GET") {
-      const [{ doc }, config, ultimos] = await Promise.all([leerDoc(), getConfig(), movs({ meses: 2, limite: 15 })]);
-      return json({ config, items: Object.values(doc.items), ultimos, permisos: { editar: puede("tecnico"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
+      const [{ doc }, config, ultimos, ip] = await Promise.all([leerDoc(), getConfig(), movs({ meses: 2, limite: 15 }), st().get("interposers", { type: "json" })]);
+      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...IP_BASE(), ...(ip as any || {}) }, permisos: { editar: puede("tecnico"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
     }
     if (a === "movs" && M === "GET") {
       const u = new URL(req.url);
@@ -142,6 +145,30 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
       await st().setJSON("importado", { fecha: now, n: Object.keys(items).length, por: s.nombre });
       await movimiento({ tipo: "config", desc: `Se importaron ${Object.keys(items).length} materiales del inventario anterior (Excel)` }, s);
       return json({ ok: true, n: Object.keys(items).length, borrados: blobs.length });
+    }
+    /* contador de interposers: sumar / restar buenos o malos, o pasar de bueno a malo (técnico o más) */
+    if (a === "interposer" && M === "POST") {
+      if (!puede("tecnico")) return err("Tu nivel no puede cambiar el conteo de interposers.", 403);
+      const d = await body(); const tipo = String(d.tipo || "");
+      if (!IP_TIPOS.includes(tipo)) return err("Tipo de interposer inválido.");
+      let antes: any, despues: any;
+      for (let i = 0; i < 6; i++) {
+        const r = await st().getWithMetadata("interposers", { type: "json" });
+        const ip: any = { ...IP_BASE(), ...((r?.data as any) || {}) }; antes = { ...ip[tipo] };
+        if (d.mover === "b2m") { if (ip[tipo].b < 1) return err("No hay buenos para pasar a malos."); ip[tipo].b--; ip[tipo].m++; }
+        else if (d.mover === "m2b") { if (ip[tipo].m < 1) return err("No hay malos."); ip[tipo].m--; ip[tipo].b++; }
+        else { const campo = d.campo === "m" ? "m" : "b", delta = Math.round(Number(d.delta) || 0); if (!delta) return err("Cantidad inválida.");
+          ip[tipo] = { ...ip[tipo], [campo]: Math.max(0, ip[tipo][campo] + delta) }; }
+        despues = ip[tipo];
+        const w = Netlify.env.get("INV_SIN_ETAG") === "1" ? await st().setJSON("interposers", ip)
+          : r?.etag ? await st().setJSON("interposers", ip, { onlyIfMatch: r.etag }) : await st().setJSON("interposers", ip, { onlyIfNew: true });
+        if (w.modified) break;
+        if (i === 5) return err("Otra persona estaba guardando al mismo tiempo. Intenta otra vez.");
+      }
+      const nombre = { elk: "ELK", scorpion: "Scorpion", moose: "Moose", gecko: "Gecko" }[tipo];
+      await movimiento({ tipo: "interposer", desc: `${nombre}`, pn: `IP-${nombre!.toUpperCase()}`, nota: `Buenos ${antes.b}→${despues.b} · Malos ${antes.m}→${despues.m}${txt(d.nota, 300) ? " · " + txt(d.nota, 300) : ""}` }, s);
+      const r2 = await st().get("interposers", { type: "json" });
+      return json({ ok: true, interposers: { ...IP_BASE(), ...((r2 as any) || {}) } });
     }
     if (a === "op" && M === "POST") {
       const d = await body(); const op = d.op; const cfg = await getConfig();
