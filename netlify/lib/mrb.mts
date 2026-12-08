@@ -3,7 +3,7 @@
      r/<YYYY-MM>/<t36>-<r>  → registro { key, t, fecha, dia, turno, num, nombre, motivo, sfr, tipoSfr, modelo, linea, piezas:[{tipo, serie}], papeleta }
    El turno se calcula en el servidor con la hora de la planta (UTC-6):
      420 = lunes a jueves 6:00–18:00 · 421 = lunes a jueves 18:00–6:00 · 422 = viernes a domingo 6:00–18:00
-     noche de viernes a domingo (18:00–6:00) = "N-FS" (sin turno definido todavía).
+     noche de viernes a domingo (18:00–6:00) = también 422 (turno del fin de semana, día y noche).
    `dia` = fecha del turno (un turno de noche que pasa de medianoche cuenta para el día en que empezó).
    Permisos: registrar y ver = cualquiera con cuenta · borrar = el autor (primeras 24 h) o el admin. */
 import { getStore } from "@netlify/blobs";
@@ -26,7 +26,7 @@ export function turnoDe(t: number): { turno: string; dia: string } {
   const semana = dow >= 1 && dow <= 4;   // lunes a jueves
   const dia = inicio.toISOString().slice(0, 10);
   if (h >= 6 && h < 18) return { turno: semana ? "420" : "422", dia };
-  return { turno: semana ? "421" : "N-FS", dia };
+  return { turno: semana ? "421" : "422", dia };
 }
 const mesDe = (t: number) => local(t).toISOString().slice(0, 7);
 

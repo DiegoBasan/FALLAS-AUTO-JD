@@ -63,7 +63,7 @@ Kasalis `#FF7F66` · Gecko `#8B5CF6` · Moose `#F08C00` · Scorpion `#2F6BFF` ·
 
 ## Inventario de spare (`/inventario/`)
 - App dentro de JD Fallas (mismo login y usuarios). Front: `public/inventario/index.html` + `app.js`. Servidor: `netlify/lib/inv.mts`, colgado de `api.mts` (`/api/inv/*`).
-- Blobs `inventario`: `doc` = {seq, items} (un documento, escritura con etag + reintentos), `config` = categorías, líneas, gavetas {id, n, tipo piso|reja|maquina}, `m/<YYYY-MM>/<t>` = movimientos, `importado` = marca de la importación única del Excel anterior (51 materiales, 5-nov-2026; los datos no están en el repo).
+- Blobs `inventario`: `doc` = {seq, items} (un documento, escritura con etag + reintentos), `config` = categorías, líneas, gavetas {id, n, tipo piso|reja|maquina}, `m/<YYYY-MM>/<t>` = movimientos. Sin carga de Excel: el inventario empieza **en 0** (decisión de Diego, dic-2026; el Excel viejo se descartó porque confundía).
 - Material: No. de parte (único; vacío → `AUT-00001…`), descripción, cantidad, mínimo, categoría, línea(s) (varias), marca, equipo, gaveta, lugar dentro, foto. **Sin área, sin SN y sin notas** (se quitaron a pedido de Diego).
 - Gavetas dibujadas (no interactivas, solo para reconocerlas): **Gaveta Piso** (gris alta, 2 puertas), **Gaveta de reja** (3 niveles con cajas), **Kasalis Scorpion** (máquina). Se elige una u otra al agregar.
 - Foto por material (cámara o galería), comprimida en el celular a 1024 px JPEG 70 % y subida a `/api/foto`.
@@ -79,16 +79,16 @@ Kasalis `#FF7F66` · Gecko `#8B5CF6` · Moose `#F08C00` · Scorpion `#2F6BFF` ·
 - Front: `public/mrb/index.html` + `app.js`. Servidor: `netlify/lib/mrb.mts` (`/api/mrb/*`). Blobs `mrb`: `r/<YYYY-MM>/<t>` = registro {turno, dia, num, nombre, motivo, sfr, tipoSfr, modelo, linea, piezas:[{tipo, serie}], papeleta (id de foto)}.
 - Registrar: qué fue (motivo), ¿SFR? + tipo de SFR (texto libre por ahora; Diego mandará la lista), piezas (Lente, Lens adapter, Sensor, Housing, Serializer, Otro) escaneadas, modelo, línea (opcional), **foto de la papeleta llena (obligatoria)**, comprimida a 1400 px JPEG 72 %.
 - Escáner: en celular (`pointer: coarse`) un recuadro chico con la cámara en vivo dentro del formulario (`escanerEnLinea` en `shared/escaner.js`), sigue leyendo y agrega cada pieza; en compu el campo queda listo para el escáner USB (escribe + Enter).
-- Turno por hora de la planta (UTC-6), calculado en el servidor: **420** L–J 6:00–18:00 · **421** L–J 18:00–6:00 · **422** V–D 6:00–18:00 · **N-FS** noche V–D (falta que Diego diga qué turno es). `dia` = día en que empezó el turno.
+- Turno por hora de la planta (UTC-6), calculado en el servidor: **420** L–J 6:00–18:00 · **421** L–J 18:00–6:00 · **422** V–D, día **y** noche (turno del fin de semana). `dia` = día en que empezó el turno.
 - Métricas: piezas, promedio por día, % SFR, pieza más tirada; barras apiladas por día y turno (colores de turno validados para daltonismo) y rankings por turno, tipo de pieza, motivo, tipo de SFR, modelo, persona y línea. Registros con filtros, búsqueda por serie y CSV.
 - Borrar: el autor en las primeras 24 h o el admin. Pruebas locales: `PRUEBA_LOCAL=1` deja fijar la hora del registro (solo con `netlify dev`).
 
 ## Mantenimientos (`/mantenimiento/`)
 - Front: `public/mantenimiento/index.html` + `app.js` (lista de estaciones `EST` y familias `FAM` con su color). Servidor: `netlify/lib/mant.mts` (`/api/mant/*`, lista `ESTACIONES` con los mismos ids). Blobs `mant`: `est/<id>` = {checklist:{bloques, act, por}, ultimo, etiqueta, backup}; `h/<id>/<t>` = historial (mant, backup, checklist).
-- 24 estaciones en el orden de Diego, agrupadas por familia (Scorpion azul, Moose/Scorpion naranja-azul, Moose naranja, Gecko morado, ELK verde azulado, Infurrow gris, Kasalis coral). "Dispensing and alignment" venía dos veces → quedaron como 1 y 2 (falta que Diego diga cuál es cuál).
+- 24 estaciones en el orden de Diego, agrupadas por familia (Scorpion azul, Moose/Scorpion naranja-azul, Moose naranja, Gecko morado, ELK verde azulado, Infurrow gris, Kasalis coral). Las dos de "Dispensing and alignment" son **Kasalis Scorpion** y **Kasalis ELK** (ids `dispensing-alignment-1` / `-2`).
 - Cada estación: checklist de tareas (se marcan ✓, el avance se guarda en el celular), notas y fotos; "Terminar mantenimiento" (si faltan tareas pide el motivo) → último mantenimiento = hoy y la **etiqueta vence al mes**; "Registrar backup de hoy"; historial.
 - Rojo: mantenimiento de hace más de 3 semanas · etiqueta a 7 días o menos de vencer · backup de hace más de 4 meses (o sin registro).
 - Editar checklist: ingeniero o más (sin revisión: al guardar ya lo ven todos). Ver, marcar, terminar y backup: cualquiera con cuenta.
 
-## Interposers (en `/inventario/`)
-- Contador arriba de la búsqueda: ELK, Scorpion, Moose, Gecko con **buenos** y **malos** (Blobs `inventario` → `interposers`). Tocar uno abre ajuste (+/−, "pasar 1 bueno → malo", nota); técnico o más. Cada cambio queda en el historial del inventario (tipo `interposer`). Iconos en `public/inventario/img/` (Moose y Scorpion usan el mismo).
+## Contadores de puntas e interposers (en `/inventario/`)
+- Arriba de la búsqueda, dos tarjetas de buenos / malos: **Puntas Gecko** (Torx T5 Bot/Led, T8 Led, T9 Moisture, T20 Final; un solo icono de la punta en la tarjeta) y **Interposers** (ELK, Scorpion, Moose, Gecko). Blobs `inventario` → `puntas` y `interposers` = `{tipo: {b, m}}`. Endpoint `POST /api/inv/contador` con `grupo`, `tipo`, `delta`/`campo` o `mover: "b2m"`; técnico o más; cada cambio queda en el historial (tipo `contador`). Iconos en `public/inventario/img/` (Moose y Scorpion usan el mismo).

@@ -33,7 +33,7 @@ const EST = [
   ['cartridge-attach-gecko','Cartridge Attach Gecko','gecko'], ['gasket-attach-gecko','Gasket Attach Gecko','gecko'],
   ['lens-adapter-elk','Lens Adapter ELK','elk'], ['front-assy-elk','Front Assy ELK','elk'], ['final-assy-elk','Final Assy ELK','elk'],
   ['housing-attach-infurrow','Housing Attach Infurrow / ST4','infurrow'], ['camera-attach-infurrow','Camera Attach Infurrow / ST6','infurrow'], ['brackets-assy-infurrow','Brackets Assy Infurrow','infurrow'],
-  ['dispensing-alignment-1','Dispensing and alignment 1','kasalis'], ['dispensing-alignment-2','Dispensing and alignment 2','kasalis'],
+  ['dispensing-alignment-1','Kasalis Scorpion','kasalis'], ['dispensing-alignment-2','Kasalis ELK','kasalis'],
   ['dogbone-scorpion','Dogbone Scorpion','scorpion'],
 ];
 const est = id => EST.find(e => e[0] === id);

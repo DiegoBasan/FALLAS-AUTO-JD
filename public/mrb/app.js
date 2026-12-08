@@ -16,9 +16,9 @@ async function api(path, opt = {}){
 }
 const TIPOS = ['Lente', 'Lens adapter', 'Sensor', 'Housing', 'Serializer', 'Otro'];
 const LINEAS = ['Gecko', 'Moose', 'Scorpion', 'ELK', 'Kasalis'];
-const TURNOS = {'420': 'L–J 6:00–18:00', '421': 'L–J 18:00–6:00', '422': 'V–D 6:00–18:00', 'N-FS': 'Noche V–D (sin turno definido)'};
-const colTurno = t => `var(--t${t === 'N-FS' ? 'nfs' : t})`;
-const nomTurno = t => t === 'N-FS' ? 'Noche fin de semana' : 'Turno ' + t;
+const TURNOS = {'420': 'L–J 6:00–18:00', '421': 'L–J 18:00–6:00', '422': 'V–D 6:00–18:00 y 18:00–6:00'};
+const colTurno = t => `var(--t${t})`;
+const nomTurno = t => 'Turno ' + t;
 
 let vista = 'registrar', REG = null, TURNO = null, YO = null;
 
@@ -177,7 +177,7 @@ function vMetricas(){
       <div class="card ch ancho"><h3>Piezas por día y turno</h3><div class="sub">Cada barra es un día de turno (la noche cuenta para el día en que empezó)</div>
         <div class="leg">${Object.keys(TURNOS).filter(t => porTurno.some(x => x[0] === t)).map(t => `<span><i style="background:${colTurno(t)}"></i>${nomTurno(t)}</span>`).join('')}</div>
         ${tendencia(lst)}</div>
-      <div class="card ch"><h3>Por turno</h3><div class="sub">Piezas</div>${barras(porTurno.map(([k, n]) => [nomTurno(k), n]), {color: k => colTurno(k === 'Noche fin de semana' ? 'N-FS' : k.replace('Turno ', ''))})}</div>
+      <div class="card ch"><h3>Por turno</h3><div class="sub">Piezas</div>${barras(porTurno.map(([k, n]) => [nomTurno(k), n]), {color: k => colTurno(k.replace('Turno ', ''))})}</div>
       <div class="card ch"><h3>Por tipo de pieza</h3><div class="sub">Piezas</div>${barras(porTipo)}</div>
       <div class="card ch"><h3>¿Qué fue? (motivos)</h3><div class="sub">Piezas por motivo</div>${barras(cuenta(lst, r => [[r.motivo.trim(), r.piezas.length]]))}</div>
       <div class="card ch"><h3>Tipos de SFR</h3><div class="sub">Piezas por SFR</div>${barras(cuenta(lst.filter(r => r.sfr), r => [[r.tipoSfr || 'Sin tipo', r.piezas.length]]))}</div>
