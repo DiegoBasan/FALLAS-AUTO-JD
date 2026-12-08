@@ -112,7 +112,7 @@ const caja = (id, ph) => `<div class="q">${'<svg viewBox="0 0 24 24" fill="none"
 
 /* ---------- contadores de buenos / malos: puntas Gecko e interposers ---------- */
 const CONT = {
-  puntas:{titulo:'Puntas Gecko', k:'puntas', img:'punta-torx', tipos:[['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moisture'],['t20','Torx T20 · Final']]},
+  puntas:{titulo:'Puntas Gecko', k:'puntas', img:'punta-torx', tipos:[['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moinsture'],['t20','Torx T20 · Final']]},
   interposers:{titulo:'Interposers', k:'interposers', tipos:[['elk','ELK','interposer-elk'],['scorpion','Scorpion','interposer-moose-scorpion'],['moose','Moose','interposer-moose-scorpion'],['gecko','Gecko','interposer-gecko']]}
 };
 function contHTML(g){
@@ -121,15 +121,15 @@ function contHTML(g){
     ? `<div class="ipt"><div class="ipth"><img class="pico" src="/inventario/img/${C.img}.png" alt=""><div><b>${C.titulo}</b><span>Toca una para actualizar</span></div></div></div>`
     : `<div class="ipt"><b>${C.titulo}</b><span>Toca uno para actualizar</span></div>`;
   return `<div class="card ipc">${head}<div class="ipg${C.img && g==='puntas' ? ' sinimg' : ''}">${C.tipos.map(([k, n, img]) => { const v = vals[k] || {b:0, m:0};
-    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>buenos</small></i><i class="ko">${v.m}<small>malos</small></i></span></button>`; }).join('')}</div></div>`;
+    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>buenos</small></i>${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>malos</small></i>`}</span></button>`; }).join('')}</div></div>`;
 }
 function formCont(g, t){
   const C = CONT[g], tip = C.tipos.find(x => x[0] === t), img = tip[2] || C.img || null;
   const v0 = {...((S[C.k] || {})[t] || {b:0, m:0})}; let v = {...v0};
-  const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;background:#f4f6f8;border-radius:16px;padding:6px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? esc(tip[1]) : 'Cuenta lo que hay físicamente'}</div></div></div>
+  const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? esc(tip[1]) : 'Cuenta lo que hay físicamente'}</div></div></div>
     <label>Buenos</label><div class="qty"><button type="button" data-d="b:-1">−</button><input id="ipb" type="number" min="0" inputmode="numeric" value="${v.b}"><button type="button" data-d="b:1">＋</button></div>
-    <label>Malos</label><div class="qty"><button type="button" data-d="m:-1">−</button><input id="ipm" type="number" min="0" inputmode="numeric" value="${v.m}"><button type="button" data-d="m:1">＋</button></div>
-    ${S.permisos.editar ? `<div class="row2" style="margin-top:12px"><button type="button" class="btn" data-mv="b2m">Pasar 1 bueno → malo</button></div>` : ''}
+    ${g === 'puntas' ? '' : `<label>Malos</label><div class="qty"><button type="button" data-d="m:-1">−</button><input id="ipm" type="number" min="0" inputmode="numeric" value="${v.m}"><button type="button" data-d="m:1">＋</button></div>`}
+    ${S.permisos.editar && g !== 'puntas' ? `<div class="row2" style="margin-top:12px"><button type="button" class="btn" data-mv="b2m">Pasar 1 bueno → malo</button></div>` : ''}
     <label>Nota (opcional)</label><input id="ipn" placeholder="Ej. se dañó en Kasalis Moose, llegaron de reparación…">
     <div class="err" id="fe"></div><div class="acts"><button data-x>Cerrar</button>${S.permisos.editar ? '<button class="ok" id="fok">Guardar</button>' : ''}</div>
     ${S.permisos.editar ? '' : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}`, async (e, el) => {
@@ -137,7 +137,7 @@ function formCont(g, t){
     const mv = e.target.closest('[data-mv]');
     if(mv){ try{ const r = await api('contador', {method:'POST', body: JSON.stringify({grupo:C.k, tipo:t, mover:'b2m', nota: el.querySelector('#ipn').value})}); S[C.k] = r.valores; el.remove(); toast(`${tip[1]}: 1 bueno → malo`); pintar(); }catch(err){ el.querySelector('#fe').textContent = err.message; } return; }
     if(e.target.id === 'fok'){
-      const b = Math.max(0, +el.querySelector('#ipb').value || 0), m = Math.max(0, +el.querySelector('#ipm').value || 0), nota = el.querySelector('#ipn').value;
+      const b = Math.max(0, +el.querySelector('#ipb').value || 0), m = g === 'puntas' ? v0.m : Math.max(0, +el.querySelector('#ipm')?.value || 0), nota = el.querySelector('#ipn').value;
       if(b === v0.b && m === v0.m){ el.remove(); return; }
       e.target.disabled = true;
       try{

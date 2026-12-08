@@ -20,7 +20,7 @@ const GRUPOS: Record<string, { key: string; tipos: string[]; titulo: string; nom
   interposers: { key: "interposers", titulo: "Interposer", tipos: ["elk", "scorpion", "moose", "gecko"],
     nombre: t => ({ elk: "ELK", scorpion: "Scorpion", moose: "Moose", gecko: "Gecko" } as Record<string, string>)[t] },
   puntas: { key: "puntas", titulo: "Punta Gecko", tipos: ["t5", "t8", "t9", "t20"],
-    nombre: t => ({ t5: "Torx T5 · Bot / Led", t8: "Torx T8 · Led", t9: "Torx T9 · Moisture", t20: "Torx T20 · Final" } as Record<string, string>)[t] },
+    nombre: t => ({ t5: "Torx T5 · Bot / Led", t8: "Torx T8 · Led", t9: "Torx T9 · Moinsture", t20: "Torx T20 · Final" } as Record<string, string>)[t] },
 };
 const base = (tipos: string[]) => Object.fromEntries(tipos.map(t => [t, { b: 0, m: 0 }]));
 export const CONFIG_BASE = {
@@ -131,6 +131,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
       if (!puede("tecnico")) return err("Tu nivel no puede cambiar este conteo.", 403);
       const d = await body(); const g = GRUPOS[String(d.grupo)]; const tipo = String(d.tipo || "");
       if (!g || !g.tipos.includes(tipo)) return err("Tipo de conteo inválido.");
+      if (g.key === "puntas" && (d.campo === "m" || d.mover === "b2m")) return err("Las puntas solo se cuentan como buenas.");
       let antes: any, despues: any;
       for (let i = 0; i < 6; i++) {
         const r = await st().getWithMetadata(g.key, { type: "json" });
