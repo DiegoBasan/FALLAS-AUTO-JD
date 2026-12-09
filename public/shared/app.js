@@ -50,7 +50,7 @@
   function barraTest(){
     var on = activo(), bar = document.createElement('header'); bar.className = 'jbar';
     var tit = (document.title || '').split(' · ')[0];
-    bar.innerHTML = '<a class="jlogo" href="/" aria-label="Inicio">JABIL</a>'+
+    bar.innerHTML = '<a class="jlogo" href="/" aria-label="Inicio"><img src="/shared/jabil-blanco.png" alt="Jabil"></a>'+
       '<span class="jtit">'+tit+'</span><nav class="jnav" aria-label="Secciones">'+
       TABS.map(function(t){ var k = t[0]===on; return '<a href="'+t[2]+'"'+(k?' class="on" aria-current="page"':'')+'>'+t[1]+'</a>'; }).join('')+
       '</nav><div class="jact"></div>';
