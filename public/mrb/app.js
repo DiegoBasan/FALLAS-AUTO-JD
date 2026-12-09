@@ -1,208 +1,162 @@
-/* MRB · registro del scrap: qué fue, si es SFR (y de qué tipo), piezas escaneadas, modelo, línea y foto de la papeleta.
-   Registrar: en celular el escáner es un recuadro chico con la cámara en vivo; en compu se usa el escáner USB (escribe + Enter).
-   Métricas: piezas por día y turno, por tipo, motivo, SFR, modelo y persona. Datos en /api/mrb/* (netlify/lib/mrb.mts). */
+/* MRB · un solo tablero: 1) agregar scrap (se despliega paso a paso), 2) gráficas históricas, 3) pivote, 4) registros, 5) cómo funciona.
+   Datos en /api/mrb/* (netlify/lib/mrb.mts). Escaneo con escanerEnLinea (cámara en una ventanita; QR, DataMatrix y barras). */
 import {track, yo} from '/shared/cuenta.js';
-import {escanerEnLinea, esCelular} from '/shared/escaner.js';
+import {escanerEnLinea} from '/shared/escaner.js';
+import {comprimirImagen} from '/shared/comprimir.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2400); };
+const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); };
 const fotoUrl = id => `/api/foto/${encodeURIComponent(id)}`;
+const money = n => '$' + (+n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 async function api(path, opt = {}){
   const r = await fetch('/api/mrb/' + path, {credentials:'same-origin', ...opt, headers:{'content-type':'application/json'}});
   if(r.status === 401){ location.href = '/login/?next=/mrb/'; throw new Error('Sesión vencida'); }
   const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'Error'); return j;
 }
-const TIPOS = ['Lente', 'Lens adapter', 'Sensor', 'Housing', 'Serializer', 'Otro'];
-const LINEAS = ['Gecko', 'Moose', 'Scorpion', 'ELK', 'Kasalis'];
-const TURNOS = {'420': 'L–J 6:00–18:00', '421': 'L–J 18:00–6:00', '422': 'V–D 6:00–18:00 y 18:00–6:00'};
-const colTurno = t => `var(--t${t})`;
-const nomTurno = t => 'Turno ' + t;
+const SCAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
+const TURNO_TXT = {'420':'L–J día','421':'L–J noche','422':'V–D día y noche'};
+const COL_TURNO = {'420':'var(--t420)','421':'var(--t421)','422':'var(--t422)'};
 
-let vista = 'registrar', REG = null, TURNO = null, YO = null;
+let REG = [], CAT = null, PER = 30, ACTIVO = null;
+document.querySelectorAll('button.sc').forEach(b => { b.innerHTML = SCAN_SVG; });
 
-/* ---------- foto de la papeleta: 1400 px JPEG 72 % (se lee la letra y pesa ~150-300 KB) ---------- */
-async function comprimir(file){
-  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
-  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
-  return c.toDataURL('image/jpeg', .72);
-}
-async function subirFoto(dataUrl){
-  const r = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: dataUrl})});
-  const j = await r.json().catch(() => ({})); if(!r.ok) throw new Error(j.error || 'No se pudo subir la foto'); return j.id;
-}
-function verFoto(src){ const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);display:grid;place-items:center;padding:16px'; d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%;border-radius:10px">`; d.onclick = () => d.remove(); document.body.appendChild(d); }
+/* ---------- 1 · formulario ---------- */
+let F = nuevoF();
+function nuevoF(){ return {linea:'', modelo:'', falla:'', enfoque:'', foco:'', target:'', slots:{'Lente':'', 'Lens adapter':'', 'Sensor':''}, extra:[], fotoData:''}; }
+const chipHTML = (lista, sel, data) => lista.map(x => `<button type="button" class="${sel === x ? 'on' : ''}" data-${data}="${esc(x)}">${esc(x)}</button>`).join('');
 
-async function cargar(){
-  const r = await api('registros?meses=6');
-  REG = r.registros; TURNO = r.turnoAhora;
+/* completo(): true si el registro ya tiene todo lo necesario para escanear y guardar */
+function completo(){
+  if(!F.linea || !F.falla || F.falla === 'Midpointing') return false;
+  if(F.linea === 'Scorpion' && !F.modelo) return false;
+  if(F.falla === 'SFR'){
+    if(F.linea === 'Scorpion'){ if(!F.enfoque) return false; if(F.enfoque !== 'NF' && !F.target) return false; }
+    if(F.linea === 'Moose'){ if(!F.foco || !F.target) return false; }
+  }
+  return true;
 }
-// sugerencias: lo más usado antes
-const frecuentes = (campo, n = 6) => { const c = {}; (REG || []).forEach(r => { const v = (r[campo] || '').trim(); if(v) c[v] = (c[v] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]); };
-
-/* ---------- registrar ---------- */
-let F = null, lector = null;
-const nuevoForm = () => ({motivo:'', sfr:false, tipoSfr:'', modelo:'', linea:'', piezas:[], tipoPieza:'Lente', fotoData:''});
-function vRegistrar(){
-  F = F || nuevoForm();
-  const t = TURNO || {turno:'—'};
-  return `<div class="turno"><i style="background:${colTurno(t.turno)}"></i><span><b>${nomTurno(t.turno)}</b> · ${esc(TURNOS[t.turno] || '')} — se pone solo con la hora</span></div>
-  <div class="card">
-    <label class="l">1 · ¿Qué fue? ¿Por qué se va a scrap?</label>
-    <textarea class="in" id="fMotivo" placeholder="Ej. falla de SFR en EOL, lente rayado, sensor con partículas…">${esc(F.motivo)}</textarea>
-    ${frecuentes('motivo').length ? `<div class="sug">${frecuentes('motivo').map(m => `<button type="button" data-sug="motivo" data-v="${esc(m)}">${esc(m.length > 40 ? m.slice(0, 40) + '…' : m)}</button>`).join('')}</div>` : ''}
-    <label class="l">2 · ¿Es por SFR?</label>
-    <div class="pick"><button type="button" data-sfr="1" class="${F.sfr ? 'on' : ''}">Sí, SFR</button><button type="button" data-sfr="0" class="${!F.sfr ? 'on' : ''}">No</button></div>
-    ${F.sfr ? `<label class="l">Tipo de SFR</label><input class="in" id="fTipoSfr" value="${esc(F.tipoSfr)}" placeholder="Escríbelo como sale (luego se pone la lista)">
-      ${frecuentes('tipoSfr').length ? `<div class="sug">${frecuentes('tipoSfr').map(m => `<button type="button" data-sug="tipoSfr" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}` : ''}
-  </div>
-  <div class="card">
-    <label class="l">3 · Escanea lo que se manda</label>
-    <div class="pick" id="fTipos">${TIPOS.map(x => `<button type="button" data-tp="${x}" class="${F.tipoPieza === x ? 'on' : ''}">${x}</button>`).join('')}</div>
-    <div class="hint">Elige qué pieza es y escanéala. Puedes escanear varias seguidas.</div>
-    <div class="scanrow"><input class="in" id="fSerie" placeholder="${esCelular() ? 'Código o número de serie' : 'Escanea con el lector o escribe y da Enter'}" autocomplete="off" autocapitalize="characters" enterkeyhint="done">
-      ${esCelular() ? `<button type="button" class="btn cam" id="fCam">📷 Escanear</button>` : `<button type="button" class="btn" id="fAdd">Agregar</button>`}</div>
-    <div id="fLector"></div>
-    <div class="pz" id="fPiezas" style="margin-top:10px">${piezasHTML()}</div>
-  </div>
-  <div class="card">
-    <label class="l">4 · Modelo de la pieza</label>
-    <input class="in" id="fModelo" value="${esc(F.modelo)}" placeholder="Ej. 76, 131, 95…" autocapitalize="characters">
-    ${frecuentes('modelo').length ? `<div class="sug">${frecuentes('modelo').map(m => `<button type="button" data-sug="modelo" data-v="${esc(m)}">${esc(m)}</button>`).join('')}</div>` : ''}
-    <label class="l">Línea <span style="text-transform:none;letter-spacing:0;font-weight:600">(opcional)</span></label>
-    <div class="pick">${LINEAS.map(l => `<button type="button" data-lin="${l}" class="${F.linea === l ? 'on' : ''}">${l}</button>`).join('')}</div>
-  </div>
-  <div class="card">
-    <label class="l">5 · Foto de la papeleta llena</label>
-    <div id="fFoto">${F.fotoData ? `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>` : ''}</div>
-    <div class="row"><button type="button" class="btn" data-foto="cam">📷 Tomar foto</button><button type="button" class="btn" data-foto="lib">🖼 Galería</button></div>
-  </div>
-  <div class="err" id="fErr"></div>
-  <button class="go" id="fOk">Registrar scrap</button>`;
+/* etiqueta igual que el servidor: "Scorpion - 95 - SFR - NF - Mid Value", "Scorpion - 95 - SFR - FF - TR", "Moose - RGB - BF - BR" */
+function etiquetaF(){
+  if(!F.linea) return '';
+  const p = [F.linea]; if(F.linea === 'Scorpion' && F.modelo) p.push(F.modelo);
+  if(F.falla === 'SFR' && F.linea === 'Scorpion' && F.enfoque){ p.push('SFR', F.enfoque, F.enfoque === 'NF' ? 'Mid Value' : (F.target || '…')); return p.join(' - '); }
+  if(F.falla === 'SFR' && F.linea === 'Moose' && F.foco){ return ['Moose', F.foco, 'BF', F.target || '…'].join(' - '); }
+  if(F.falla) p.push(F.falla);
+  return p.join(' - ');
 }
-const piezasHTML = () => F.piezas.length ? F.piezas.map((p, i) => `<div class="pzr"><select data-pt="${i}">${TIPOS.map(x => `<option ${x === p.tipo ? 'selected' : ''}>${x}</option>`).join('')}</select><b>${esc(p.serie)}</b><button type="button" data-qp="${i}" aria-label="Quitar">✕</button></div>`).join('')
-  : '<div class="hint" style="margin:0">Todavía no hay piezas escaneadas.</div>';
-function agregarPieza(serie, {callado = false} = {}){
-  serie = String(serie || '').trim(); if(!serie) return;
-  if(F.piezas.some(p => p.serie === serie)){ if(!callado) toast('Esa pieza ya está en la lista'); return; }
-  F.piezas.push({tipo: F.tipoPieza, serie}); $('fPiezas').innerHTML = piezasHTML();
+function pintarForm(){
+  const ok = completo();
+  $('cLinea').innerHTML = chipHTML(CAT.lineas, F.linea, 'linea');
+  $('sModelo').classList.toggle('hide', F.linea !== 'Scorpion');
+  if(F.linea === 'Scorpion') $('cModelo').innerHTML = chipHTML(CAT.submodelos.Scorpion, F.modelo, 'modelo');
+  $('sFalla').classList.toggle('hide', !F.linea || (F.linea === 'Scorpion' && !F.modelo));
+  $('cFalla').innerHTML = chipHTML(CAT.fallas, F.falla, 'falla');
+  const mid = F.falla === 'Midpointing';
+  $('avMid').classList.toggle('hide', !mid);
+  const sfr = F.falla === 'SFR' && !mid;
+  $('sEnfoque').classList.toggle('hide', !(sfr && F.linea === 'Scorpion'));
+  $('cEnfoque').innerHTML = chipHTML(['NF', 'FF', 'IF'], F.enfoque, 'enfoque');
+  $('sFoco').classList.toggle('hide', !(sfr && F.linea === 'Moose'));
+  $('cFoco').innerHTML = chipHTML(['RGB', 'NRG'], F.foco, 'foco');
+  $('sBF').classList.toggle('hide', !(sfr && F.linea === 'Moose' && F.foco));
+  const targetVisible = (sfr && F.linea === 'Scorpion' && F.enfoque && F.enfoque !== 'NF') || (sfr && F.linea === 'Moose' && F.foco);
+  $('sTarget').classList.toggle('hide', !targetVisible);
+  $('cTarget').innerHTML = chipHTML(CAT.targets, F.target, 'target');
+  $('sMid').classList.toggle('hide', !(sfr && F.linea === 'Scorpion' && F.enfoque === 'NF'));
+  const mostrarPiezas = !!F.falla && !mid && (ok || (sfr && F.linea === 'Scorpion' && F.enfoque === 'NF'));
+  const listo = !!ok;
+  $('etqBox').classList.toggle('hide', !F.linea);
+  $('etqTxt').textContent = etiquetaF();
+  $('sPiezas').classList.toggle('hide', !listo);
+  $('sFoto').classList.toggle('hide', !listo);
+  $('fOk').classList.toggle('hide', !listo);
+  $('fErr').classList.add('hide');
+  void mostrarPiezas;
 }
-async function registrar(){
-  const e = $('fErr'), b = $('fOk'); e.textContent = '';
-  F.motivo = $('fMotivo').value.trim(); F.modelo = $('fModelo').value.trim(); if(F.sfr) F.tipoSfr = $('fTipoSfr').value.trim();
-  const pend = $('fSerie').value.trim(); if(pend){ agregarPieza(pend); $('fSerie').value = ''; }
-  if(!F.motivo) return e.textContent = 'Escribe qué fue.';
-  if(F.sfr && !F.tipoSfr) return e.textContent = 'Escribe el tipo de SFR.';
-  if(!F.piezas.length) return e.textContent = 'Escanea al menos una pieza.';
-  if(!F.modelo) return e.textContent = 'Pon el modelo de la pieza.';
-  if(!F.fotoData) return e.textContent = 'Falta la foto de la papeleta llena.';
-  b.disabled = true;
+function pintarPiezas(){
+  document.querySelectorAll('.pz[data-slot]').forEach(pz => {
+    const k = pz.dataset.slot, inp = pz.querySelector('input'), okEl = pz.querySelector('.ok');
+    if(document.activeElement !== inp) inp.value = F.slots[k] || '';
+    okEl.hidden = !F.slots[k]; okEl.textContent = F.slots[k] ? '✓ leída' : '';
+  });
+  $('xLista').innerHTML = F.extra.map((p, i) => `<div class="reg" style="grid-template-columns:1fr auto;padding:8px 12px;margin-bottom:6px"><span><b>${esc(p.tipo)}</b> · <span style="font-family:ui-monospace,Menlo,monospace">${esc(p.serie)}</span></span><button class="del" type="button" data-qx="${i}">Quitar</button></div>`).join('');
+  $('fFoto').innerHTML = F.fotoData ? `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>` : '';
+}
+function piezasF(){
+  const out = [];
+  for(const k of ['Lente', 'Lens adapter', 'Sensor']) if(F.slots[k]) out.push({tipo: k, serie: F.slots[k]});
+  return out.concat(F.extra);
+}
+function yaEsta(serie){ return piezasF().some(p => p.serie === serie); }
+/* un solo escáner abierto a la vez; se cierra al leer un código */
+function abrirEscaner(pz, k){
+  if(ACTIVO){ ACTIVO.parar(); ACTIVO = null; }
+  const host = pz.querySelector('.row').parentElement;
+  ACTIVO = escanerEnLinea(host, codigo => {
+    if(yaEsta(codigo)) return toast('Esa pieza ya está en la lista');
+    F.slots[k] = codigo; ACTIVO && ACTIVO.parar(); ACTIVO = null; pintarPiezas(); toast(`${k}: ${codigo}`);
+  }, {texto: `Apunta al código de ${k.toLowerCase()}`});
+}
+async function enviar(){
+  const e = $('fErr'); e.classList.add('hide');
+  const piezas = piezasF();
+  const fallos = [];
+  if(!completo()) fallos.push('Completa la línea, la falla y el enfoque o target.');
+  if(!piezas.length) fallos.push('Escanea al menos una pieza.');
+  if(!F.fotoData) fallos.push('Falta la foto de la papeleta llena.');
+  if(fallos.length){ e.textContent = fallos.join(' '); e.classList.remove('hide'); return; }
+  const b = $('fOk'); b.disabled = true;
   try{
-    b.textContent = 'Subiendo foto…'; const papeleta = await subirFoto(F.fotoData);
+    b.textContent = 'Subiendo foto…';
+    const up = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: F.fotoData})});
+    const uj = await up.json(); if(!up.ok) throw new Error(uj.error || 'No se subió la foto');
     b.textContent = 'Guardando…';
-    const {registro} = await api('registro', {method:'POST', body: JSON.stringify({motivo:F.motivo, sfr:F.sfr, tipoSfr:F.tipoSfr, modelo:F.modelo, linea:F.linea, piezas:F.piezas, papeleta})});
-    REG.unshift(registro); lector && lector.parar(); lector = null; F = null;
-    toast(`Registrado: ${registro.piezas.length} pieza${registro.piezas.length === 1 ? '' : 's'} · ${nomTurno(registro.turno)}`);
-    track('mrb', {ruta:'mrb/registro', n: registro.piezas.length});
-    vista = 'registros'; pintar();
-  }catch(err){ e.textContent = err.message; b.disabled = false; b.textContent = 'Registrar scrap'; }
+    const {registro} = await api('registro', {method:'POST', body: JSON.stringify({linea:F.linea, modelo:F.modelo, falla:F.falla, enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta: uj.id})});
+    REG.unshift(registro);
+    F = nuevoF(); pintarForm(); pintarPiezas();
+    toast(`Registrado: ${registro.etiqueta} · ${piezas.length} pieza${piezas.length === 1 ? '' : 's'}`);
+    track('mrb', {ruta:'mrb/registro', n: piezas.length});
+    pintarTodo();
+    document.querySelector('#formCard').scrollIntoView({behavior:'smooth', block:'start'});
+  }catch(err){ e.textContent = err.message; e.classList.remove('hide'); }
+  finally{ b.disabled = false; b.textContent = 'Registrar scrap'; }
 }
 
-/* ---------- registros ---------- */
-const R = {q:'', turno:'', tipo:'', sfr:'', dias:'30'};
+/* ---------- 2 · gráficas ---------- */
 const enRango = (r, dias) => !dias || (Date.now() - r.t) <= dias * 864e5;
-function filtrados(){
-  const q = norm(R.q);
-  return (REG || []).filter(r => enRango(r, +R.dias) && (!R.turno || r.turno === R.turno) && (!R.sfr || String(r.sfr) === R.sfr)
-    && (!R.tipo || r.piezas.some(p => p.tipo === R.tipo))
-    && (!q || norm([r.motivo, r.tipoSfr, r.modelo, r.nombre, r.linea, ...r.piezas.map(p => p.serie)].join(' ')).includes(q)));
+function periodo(){ return REG.filter(r => enRango(r, PER)); }
+function semanaISO(dia){
+  const d = new Date(dia + 'T12:00:00Z'); const dn = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dn + 3);
+  const f = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+  return {n: 1 + Math.round(((d - f) / 864e5 - 3 + ((f.getUTCDay() + 6) % 7)) / 7), y: d.getUTCFullYear()};
 }
-const fechaTxt = r => new Date(r.t).toLocaleString('es-MX', {timeZone:'America/Chihuahua', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
-function vRegistros(){
-  const sel = (k, opts) => `<select data-r="${k}">${opts.map(([v, t]) => `<option value="${v}" ${R[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  const lst = filtrados(), piezas = lst.reduce((a, r) => a + r.piezas.length, 0);
-  return `<div class="filt"><input id="rq" placeholder="Buscar: serie, modelo, motivo, persona…" value="${esc(R.q)}" style="flex:2 1 220px">
-    ${sel('dias', [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['90', 'Últimos 90 días'], ['', 'Todo']])}
-    ${sel('turno', [['', 'Todos los turnos'], ...Object.keys(TURNOS).map(t => [t, nomTurno(t)])])}
-    ${sel('tipo', [['', 'Todas las piezas'], ...TIPOS.map(t => [t, t])])}
-    ${sel('sfr', [['', 'SFR y no SFR'], ['true', 'Solo SFR'], ['false', 'Sin SFR']])}</div>
-    <div class="row" style="margin-bottom:10px"><b style="flex:1">${lst.length} registros · ${piezas} piezas</b><button class="btn" data-a="csv">⤓ CSV</button></div>
-    ${lst.map(regHTML).join('') || '<div class="vacio">No hay registros con esos filtros.</div>'}`;
-}
-function regHTML(r){
-  const borrar = YO && (YO.adm || (YO.num === r.num && Date.now() - r.t < 864e5));
-  return `<div class="reg"><img loading="lazy" src="${fotoUrl(r.papeleta)}" alt="Papeleta" data-zoom="${esc(r.papeleta)}">
-    <div><div class="h"><span class="tchip" style="--c:${colTurno(r.turno)}">${nomTurno(r.turno)}</span><span>${fechaTxt(r)}</span><span>${esc(r.nombre)}</span>${r.linea ? `<span>${esc(r.linea)}</span>` : ''}</div>
-    <b class="m">${esc(r.motivo)}</b>
-    <div class="h">${r.sfr ? `<span class="sfr">SFR${r.tipoSfr ? ' · ' + esc(r.tipoSfr) : ''}</span>` : ''}<span>Modelo <b style="color:var(--ink)">${esc(r.modelo || '—')}</b></span>${borrar ? `<button class="del" data-del="${esc(r.key)}">Borrar</button>` : ''}</div>
-    <div class="pzs">${r.piezas.map(p => `<span>${esc(p.tipo)} <em>${esc(p.serie)}</em></span>`).join('')}</div></div></div>`;
-}
-function csv(){
-  const filas = [['Fecha', 'Día de turno', 'Turno', 'Persona', 'No. control', 'Qué fue', 'SFR', 'Tipo SFR', 'Modelo', 'Línea', 'Pieza', 'Serie', 'Foto papeleta']];
-  filtrados().forEach(r => r.piezas.forEach(p => filas.push([new Date(r.t).toLocaleString('es-MX', {timeZone:'America/Chihuahua'}), r.dia, r.turno, r.nombre, r.num, r.motivo, r.sfr ? 'Sí' : 'No', r.tipoSfr, r.modelo, r.linea, p.tipo, p.serie, location.origin + fotoUrl(r.papeleta)])));
-  const s = filas.map(f => f.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + s], {type:'text/csv;charset=utf-8'})); a.download = `mrb-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-}
-
-/* ---------- métricas ---------- */
-const M = {dias:30};
-const cuenta = (lst, fn) => { const c = {}; lst.forEach(r => [].concat(fn(r)).forEach(([k, n]) => { if(k) c[k] = (c[k] || 0) + n; })); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
-function barras(datos, {max = 8, color} = {}){
+const SEM = dia => { const s = semanaISO(dia); return `WK${String(s.n).padStart(2, '0')}`; };
+function barras(datos, {max = 9, color} = {}){
   if(!datos.length) return '<div class="hint">Sin datos en este periodo.</div>';
   let d = datos;
   if(d.length > max){ const resto = d.slice(max - 1).reduce((a, x) => a + x[1], 0); d = [...d.slice(0, max - 1), ['Otros', resto]]; }
   const tope = Math.max(...d.map(x => x[1]));
   return `<div class="hb">${d.map(([k, n]) => `<div class="r"><span title="${esc(k)}">${esc(k)}</span><div class="tr"><i style="width:${Math.max(2, n / tope * 100)}%;${color ? `--c:${color(k)}` : ''}"></i></div><b>${n}</b></div>`).join('')}</div>`;
 }
-function tabla(cols, filas){ return `<details class="tb"><summary>Ver tabla</summary><div class="tbl"><table><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${filas.map(f => `<tr>${f.map((v, i) => `<td class="${i ? 'n' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('')}</table></div></details>`; }
-function vMetricas(){
-  const lst = (REG || []).filter(r => enRango(r, M.dias));
-  const piezas = lst.reduce((a, r) => a + r.piezas.length, 0);
-  const sfr = lst.filter(r => r.sfr).reduce((a, r) => a + r.piezas.length, 0);
-  const porTipo = cuenta(lst, r => r.piezas.map(p => [p.tipo, 1]));
-  const porTurno = cuenta(lst, r => [[r.turno, r.piezas.length]]);
-  const top = porTipo[0];
-  const periodo = `<div class="pick" style="margin-bottom:12px">${[[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses']].map(([d, t]) => `<button type="button" data-md="${d}" class="${M.dias === d ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  if(!lst.length) return periodo + '<div class="vacio">Todavía no hay scrap registrado en este periodo.</div>';
-  const dias = Math.max(1, Math.min(M.dias, Math.ceil((Date.now() - Math.min(...lst.map(r => r.t))) / 864e5)));
-  return `${periodo}<div class="kpis">
-      <div class="kpi"><span>Piezas a scrap</span><b>${piezas}</b><small>${lst.length} registros</small></div>
-      <div class="kpi"><span>Promedio por día</span><b>${(piezas / dias).toFixed(1)}</b><small>en ${dias} día${dias === 1 ? '' : 's'}</small></div>
-      <div class="kpi"><span>Por SFR</span><b>${piezas ? Math.round(sfr / piezas * 100) : 0}%</b><small>${sfr} piezas</small></div>
-      <div class="kpi"><span>Pieza que más se tira</span><b style="font-size:21px">${esc(top ? top[0] : '—')}</b><small>${top ? top[1] + ' piezas' : ''}</small></div></div>
-    <div class="graf">
-      <div class="card ch ancho"><h3>Piezas por día y turno</h3><div class="sub">Cada barra es un día de turno (la noche cuenta para el día en que empezó)</div>
-        <div class="leg">${Object.keys(TURNOS).filter(t => porTurno.some(x => x[0] === t)).map(t => `<span><i style="background:${colTurno(t)}"></i>${nomTurno(t)}</span>`).join('')}</div>
-        ${tendencia(lst)}</div>
-      <div class="card ch"><h3>Por turno</h3><div class="sub">Piezas</div>${barras(porTurno.map(([k, n]) => [nomTurno(k), n]), {color: k => colTurno(k.replace('Turno ', ''))})}</div>
-      <div class="card ch"><h3>Por tipo de pieza</h3><div class="sub">Piezas</div>${barras(porTipo)}</div>
-      <div class="card ch"><h3>¿Qué fue? (motivos)</h3><div class="sub">Piezas por motivo</div>${barras(cuenta(lst, r => [[r.motivo.trim(), r.piezas.length]]))}</div>
-      <div class="card ch"><h3>Tipos de SFR</h3><div class="sub">Piezas por SFR</div>${barras(cuenta(lst.filter(r => r.sfr), r => [[r.tipoSfr || 'Sin tipo', r.piezas.length]]))}</div>
-      <div class="card ch"><h3>Por modelo</h3><div class="sub">Piezas</div>${barras(cuenta(lst, r => [[r.modelo || 'Sin modelo', r.piezas.length]]))}</div>
-      <div class="card ch"><h3>¿Quién lo registró?</h3><div class="sub">Piezas por persona</div>${barras(cuenta(lst, r => [[r.nombre, r.piezas.length]]))}</div>
-      <div class="card ch ancho"><h3>Por línea</h3><div class="sub">Piezas (solo los que pusieron línea)</div>${barras(cuenta(lst.filter(r => r.linea), r => [[r.linea, r.piezas.length]]))}</div>
-    </div>`;
-}
-/* barras apiladas por día (turnos), un solo eje; tooltip al tocar o pasar el mouse */
-function tendencia(lst){
+function cuenta(lst, fn){ const c = {}; lst.forEach(r => [].concat(fn(r)).forEach(([k, n]) => { if(k) c[k] = (c[k] || 0) + n; })); return Object.entries(c).sort((a, b) => b[1] - a[1]); }
+/* barras apiladas por día y turno (un solo eje) */
+function tendenciaDias(lst){
   const hoy = new Date(Date.now() - 6 * 3600e3); hoy.setUTCHours(0, 0, 0, 0);
-  const n = Math.min(M.dias, 90), dias = [...Array(n)].map((_, i) => new Date(hoy.getTime() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
-  const T = Object.keys(TURNOS), val = {}; dias.forEach(d => val[d] = Object.fromEntries(T.map(t => [t, 0])));
+  const n = PER ? Math.min(PER, 90) : 60, dias = [...Array(n)].map((_, i) => new Date(hoy.getTime() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+  const T = ['420', '421', '422'], val = {}; dias.forEach(d => val[d] = Object.fromEntries(T.map(t => [t, 0])));
   lst.forEach(r => { if(val[r.dia]) val[r.dia][r.turno] = (val[r.dia][r.turno] || 0) + r.piezas.length; });
   const tot = d => T.reduce((a, t) => a + val[d][t], 0), max = Math.max(1, ...dias.map(tot));
   const paso = max <= 5 ? 1 : max <= 10 ? 2 : max <= 25 ? 5 : max <= 50 ? 10 : Math.ceil(max / 5 / 10) * 10, tope = Math.ceil(max / paso) * paso;
-  const W = Math.max(320, Math.min(720, ($('out').clientWidth || 720) - 34)), H = W < 500 ? 190 : 220, L = 28, B = 22, Tp = 8, cw = (W - L) / n, bw = Math.max(2, Math.min(26, cw - 3)), y = v => H - B - (v / tope) * (H - B - Tp);
-  let s = `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Piezas a scrap por día y turno">`;
+  const W = Math.max(320, Math.min(760, ($('graficas').clientWidth || 760) - 34)), H = W < 500 ? 190 : 220, L = 28, B = 22, Tp = 8, cw = (W - L) / n, bw = Math.max(2, Math.min(26, cw - 3));
+  const y = v => H - B - (v / tope) * (H - B - Tp);
+  let s = `<svg class="trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="Piezas por día y turno">`;
   for(let v = 0; v <= tope; v += paso) s += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   const cada = Math.ceil(n / (W < 500 ? 5 : 8));
   dias.forEach((d, i) => {
-    const x = L + i * cw + (cw - bw) / 2; let acc = 0;
-    const segs = T.filter(t => val[d][t]);
+    const x = L + i * cw + (cw - bw) / 2; let acc = 0; const segs = T.filter(t => val[d][t]);
     segs.forEach((t, k) => { const v = val[d][t], y1 = y(acc + v), y0 = y(acc), h = Math.max(0, y0 - y1 - (k < segs.length - 1 ? 2 : 0));
-      const top = k === segs.length - 1; s += top ? `<path d="M${x} ${y0} V${y1 + Math.min(4, h)} q0 -4 4 -4 H${x + bw - 4} q4 0 4 4 V${y0} Z" fill="${colTurno(t)}"/>` : `<rect x="${x}" y="${y1}" width="${bw}" height="${h}" fill="${colTurno(t)}"/>`; acc += v; });
+      s += `<rect x="${x}" y="${y1}" width="${bw}" height="${h}" rx="2" fill="${COL_TURNO[t]}"/>`; acc += v; });
     if((i % cada === 0 && n - 1 - i >= cada * .6) || i === n - 1) s += `<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle">${+d.slice(8)}/${+d.slice(5, 7)}</text>`;
     s += `<rect class="hit" x="${L + i * cw}" y="${Tp}" width="${cw}" height="${H - B - Tp}" data-dia="${d}"/>`;
   });
@@ -210,64 +164,181 @@ function tendencia(lst){
   window.__val = val;
   return s;
 }
+/* semanas: piezas de Scorpion SFR, Moose SFR y otras, apiladas; y dinero de Scorpion SFR por semana */
+function semanal(lst){
+  const grupos = {};
+  lst.forEach(r => {
+    const w = SEM(r.dia); grupos[w] ||= {sc: 0, mo: 0, ot: 0, dinero: 0};
+    const n = r.piezas.length;
+    if(r.linea === 'Scorpion' && r.falla === 'SFR'){ grupos[w].sc += n; grupos[w].dinero += +r.dinero || 0; }
+    else if(r.linea === 'Moose' && r.falla === 'SFR') grupos[w].mo += n;
+    else grupos[w].ot += n;
+  });
+  const keys = Object.keys(grupos).sort();
+  if(!keys.length) return {barras: '<div class="hint">Sin datos en este periodo.</div>', dinero: '<div class="hint">Sin datos.</div>'};
+  const tope = Math.max(...keys.map(k => grupos[k].sc + grupos[k].mo + grupos[k].ot), 1);
+  const H = 240, B = 28, sc = v => v / tope * (H - B - 10);
+  const W = Math.max(keys.length * 70, 320);
+  let s = `<svg viewBox="0 0 ${W} ${H}" class="trend" role="img" aria-label="Piezas por semana">`;
+  keys.forEach((k, i) => {
+    const g = grupos[k], x = 20 + i * ((W - 30) / keys.length), bw = Math.min(46, (W - 30) / keys.length - 14);
+    let y = H - B;
+    [['sc', '#ED6D4A'], ['mo', '#2F5D8C'], ['ot', '#C9CDD3']].forEach(([c, col]) => { const h = sc(g[c]); if(h > 0){ y -= h; s += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${col}"><title>${c === 'sc' ? 'Scorpion SFR' : c === 'mo' ? 'Moose SFR' : 'Otras'}: ${g[c]}</title></rect>`; } });
+    s += `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${k}</text><text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" style="fill:var(--ink)">${g.sc + g.mo + g.ot}</text>`;
+  });
+  s += `</svg>`;
+  const dm = Math.max(...keys.map(k => grupos[k].dinero), 1);
+  const dinero = `<div class="dinero">${keys.map(k => `<div class="r"><b>${k}</b><div class="tr"><i style="width:${Math.max(grupos[k].dinero ? 2 : 0, grupos[k].dinero / dm * 100)}%"></i></div><b>${money(grupos[k].dinero)}</b></div>`).join('')}</div>`;
+  s = s.replace('<svg viewBox', '<svg style="max-width:560px;max-height:260px;margin:0 auto;display:block" viewBox');
+  return {barras: s + `<div class="leg" style="margin-top:6px"><span><i style="background:#ED6D4A"></i>Scorpion SFR</span><span><i style="background:#2F5D8C"></i>Moose SFR</span><span><i style="background:#C9CDD3"></i>Otras fallas</span></div>`, dinero};
+}
+function pintarGraficas(){
+  const lst = periodo();
+  const piezas = lst.reduce((a, r) => a + r.piezas.length, 0);
+  const sfr = lst.filter(r => r.falla === 'SFR').reduce((a, r) => a + r.piezas.length, 0);
+  const sc = lst.filter(r => r.linea === 'Scorpion').reduce((a, r) => a + r.piezas.length, 0);
+  const dinero = lst.reduce((a, r) => a + (+r.dinero || 0), 0);
+  const dScSfr = lst.filter(r => r.linea === 'Scorpion' && r.falla === 'SFR').reduce((a, r) => a + (+r.dinero || 0), 0);
+  $('perTxt').textContent = PER ? `últimos ${PER} días` : 'todo el histórico';
+  $('per').innerHTML = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']].map(([d, t]) => `<button type="button" data-per="${d}" class="${PER === d ? 'on' : ''}">${t}</button>`).join('');
+  if(!lst.length){ $('graficas').innerHTML = '<div class="card"><div class="hint">Todavía no hay scrap registrado en este periodo. Cuando registres, aquí aparecen las gráficas.</div></div>'; $('pivote').innerHTML = ''; return; }
+  const sem = semanal(lst);
+  $('graficas').innerHTML = `<div class="kpis">
+      <div class="kpi"><span>Piezas tiradas</span><b>${piezas}</b><small>${lst.length} registros</small></div>
+      <div class="kpi ${sfr / piezas > .5 ? 'mal' : ''}"><span>Por SFR</span><b>${piezas ? Math.round(sfr / piezas * 100) : 0}%</b><small>${sfr} piezas</small></div>
+      <div class="kpi"><span>De Scorpion</span><b>${piezas ? Math.round(sc / piezas * 100) : 0}%</b><small>${sc} piezas</small></div>
+      <div class="kpi ${dinero ? 'mal' : ''}"><span>Dinero tirado</span><b>${money(dinero)}</b><small>Scorpion SFR: ${money(dScSfr)}</small></div></div>
+    <div class="graf">
+      <div class="card ancho"><h3>Piezas por día y turno</h3><div class="sub">Cada barra es un día de turno. La noche cuenta para el día en que empezó.</div>
+        <div class="leg"><span><i style="background:var(--t420)"></i>Turno 420 (L–J día)</span><span><i style="background:var(--t421)"></i>Turno 421 (L–J noche)</span><span><i style="background:var(--t422)"></i>Turno 422 (V–D)</span></div>${tendenciaDias(lst)}</div>
+      <div class="card ancho"><h3>Piezas por semana</h3><div class="sub">Scorpion SFR, Moose SFR y otras fallas</div>${sem.barras}</div>
+      <div class="card"><h3>Dinero en Scorpion SFR por semana</h3><div class="sub">Lente ${money(PRECIO_LENTE())} por pieza</div>${sem.dinero}</div>
+      <div class="card"><h3>Piezas por línea</h3><div class="sub">Moose, Scorpion, ELK, Gecko u otro</div>${barras(cuenta(lst, r => [[r.linea, r.piezas.length]]))}</div>
+      <div class="card"><h3>Piezas por falla</h3><div class="sub">Qué tipo de falla es</div>${barras(cuenta(lst, r => [[r.falla, r.piezas.length]]))}</div>
+      <div class="card"><h3>Scorpion: enfoque y target</h3><div class="sub">Solo SFR de Scorpion</div>${barras(cuenta(lst.filter(r => r.linea === 'Scorpion' && r.falla === 'SFR'), r => [[`${r.enfoque} · ${r.target}`, r.piezas.length]]))}</div>
+      <div class="card"><h3>Moose: foco y target</h3><div class="sub">Solo SFR de Moose (siempre BF)</div>${barras(cuenta(lst.filter(r => r.linea === 'Moose' && r.falla === 'SFR'), r => [[`${r.foco} · ${r.target}`, r.piezas.length]]))}</div>
+      <div class="card"><h3>¿Quién lo registró?</h3><div class="sub">Piezas por persona</div>${barras(cuenta(lst, r => [[r.nombre, r.piezas.length]]))}</div>
+    </div>`;
+  pintarPivote(lst);
+}
+const PRECIO_LENTE = () => (CAT?.precio?.Lente) ?? 8.7;
+
+/* ---------- 3 · pivote ---------- */
+const DIMS = {linea:'Línea', modelo:'Modelo', falla:'Falla', enfoque:'Enfoque', target:'Target', turno:'Turno', persona:'Persona', semana:'Semana', tipo:'Tipo de pieza'};
+const VALS = {piezas:'Piezas', registros:'Registros', dinero:'Dinero $'};
+let PV = {fila:'falla', col:'linea', val:'piezas'};
+function valorDe(r, dim, p){
+  switch(dim){
+    case 'linea': return r.linea; case 'modelo': return r.modelo || '—'; case 'falla': return r.falla;
+    case 'enfoque': return r.enfoque || '—'; case 'target': return r.target || '—'; case 'turno': return 'Turno ' + r.turno;
+    case 'persona': return r.nombre; case 'semana': return SEM(r.dia); case 'tipo': return p ? p.tipo : '—';
+  }
+  return '—';
+}
+function pintarPivote(lst){
+  const sel = (k, v) => `<label>${v}<select data-pv="${k}">${Object.entries(k === 'val' ? VALS : DIMS).map(([x, t]) => `<option value="${x}" ${PV[k] === x ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+  const filas = {}, cols = new Set(), cellP = {}, cellR = {}, cellD = {};
+  const tot = {piezas:0, registros:0, dinero:0};
+  lst.forEach(r => {
+    const pz = r.piezas.length ? r.piezas : [null];
+    const rk = new Set();
+    pz.forEach(p => {
+      const a = valorDe(r, PV.fila, p), b = valorDe(r, PV.col, p);
+      const k = a + '\u0001' + b; cols.add(b); filas[a] = (filas[a] || 0) + 1;
+      cellP[k] = (cellP[k] || 0) + 1; cellD[k] = (cellD[k] || 0) + (p ? (CAT?.precio?.[p.tipo] || 0) : 0);
+      if(!rk.has(a + '\u0001' + b)){ rk.add(a + '\u0001' + b); cellR[k] = (cellR[k] || 0) + 1; }
+      tot.piezas++; tot.dinero += p ? (CAT?.precio?.[p.tipo] || 0) : 0;
+    });
+  });
+  tot.registros = lst.length;
+  const colsArr = [...cols].sort(), filasArr = Object.keys(filas).sort((a, b) => filas[b] - filas[a]).slice(0, 40);
+  const valor = (k) => PV.val === 'dinero' ? cellD[k] || 0 : PV.val === 'registros' ? cellR[k] || 0 : cellP[k] || 0;
+  const fmt = v => PV.val === 'dinero' ? money(v) : v;
+  const sumaFila = a => colsArr.reduce((s, b) => s + valor(a + '\u0001' + b), 0);
+  const sumaCol = b => filasArr.reduce((s, a) => s + valor(a + '\u0001' + b), 0);
+  const totalG = PV.val === 'dinero' ? tot.dinero : PV.val === 'registros' ? tot.registros : tot.piezas;
+  $('pivote').innerHTML = `<div class="pvt">${sel('fila', 'Filas')}${sel('col', 'Columnas')}${sel('val', 'Valor')}</div>
+    <div class="tbl"><table><tr><th>${DIMS[PV.fila]} \\ ${DIMS[PV.col]}</th>${colsArr.map(b => `<th>${esc(b)}</th>`).join('')}<th>Total</th></tr>
+    ${filasArr.map(a => `<tr><td>${esc(a)}</td>${colsArr.map(b => `<td class="n">${valor(a + '\u0001' + b) ? fmt(valor(a + '\u0001' + b)) : '·'}</td>`).join('')}<td class="n"><b>${fmt(sumaFila(a))}</b></td></tr>`).join('')}
+    <tr class="tot"><td>Total</td>${colsArr.map(b => `<td class="n">${fmt(sumaCol(b))}</td>`).join('')}<td class="n">${fmt(totalG)}</td></tr></table></div>
+    <div class="hint">Cambia filas, columnas o valor. Usa el periodo de arriba (Gráficas). Filas limitadas a las 40 más grandes.</div>`;
+}
+
+/* ---------- 4 · registros ---------- */
+function regHTML(r){
+  const borrar = YO && (YO.adm || (YO.num === r.num && Date.now() - r.t < 864e5));
+  return `<div class="reg"><img loading="lazy" src="${fotoUrl(r.papeleta)}" alt="Papeleta" data-zoom="${esc(r.papeleta)}">
+    <div><div class="h"><span class="tchip" style="--c:${COL_TURNO[r.turno] || 'var(--ink3)'}">Turno ${esc(r.turno)}</span><span>${new Date(r.t).toLocaleString('es-MX', {timeZone:'America/Chihuahua', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(r.nombre)}</span></div>
+    <b class="m">${esc(r.etiqueta || r.falla)}</b>
+    <div class="h">${r.dinero ? `<span>${money(r.dinero)}</span>` : ''}${borrar ? `<button class="del" data-del="${esc(r.key)}">Borrar</button>` : ''}</div>
+    <div class="pzs">${r.piezas.map(p => `<span>${esc(p.tipo)} <em>${esc(p.serie)}</em></span>`).join('')}</div></div></div>`;
+}
+function pintarRegistros(){
+  $('regs').innerHTML = REG.length ? REG.slice(0, 30).map(regHTML).join('') + (REG.length > 30 ? `<div class="hint">Mostrando 30 de ${REG.length}. Usa el pivote para ver todo.</div>` : '') : '<div class="hint">Todavía no hay registros.</div>';
+}
+
+/* ---------- 5 · explicación ---------- */
+function pintarExplica(){
+  $('explica').innerHTML = `
+    <div class="card"><h3>1 · Agregar scrap</h3><p>Lo primero que haces. Eliges en orden la <b>línea</b>, luego (si es Scorpion) el <b>modelo</b>, la <b>falla</b> y, si es SFR, el <b>enfoque</b> o <b>foco</b> y el <b>target</b>. Cada paso aparece cuando lo necesitas. Arriba ves cómo va quedando el registro, por ejemplo <i>Scorpion - 95 - SFR - FF - TR</i>.</p>
+      <ul><li><b>Scorpion:</b> NF solo deja <i>Mid Value</i>. FF e IF piden target (TL, TR, BL, BR, CE).</li><li><b>Moose:</b> RGB o NRG, luego siempre BF, y después el target.</li><li><b>Midpointing</b> no se registra: es mal centrado, no Active Alignment.</li></ul></div>
+    <div class="card"><h3>2 · Piezas escaneadas</h3><p>Escaneas el lente, el lens adapter y el sensor (PCBA). No hace falta que sean las tres: con una basta, y puedes agregar otra pieza (housing, serializer u otro). Puedes escanear código de barras, QR o DataMatrix con la cámara, o escribirlo.</p></div>
+    <div class="card"><h3>3 · Foto de la papeleta</h3><p>Es obligatoria. Se comprime en el celular antes de subirla para que pese poco y se lea bien.</p></div>
+    <div class="card"><h3>Gráficas históricas</h3><ul><li><b>KPIs:</b> piezas tiradas, porcentaje por SFR, porcentaje de Scorpion y dinero tirado.</li><li><b>Por día y turno:</b> cuántas piezas por turno. Turnos: 420 (L–J 6:00–18:00), 421 (L–J 18:00–6:00), 422 (V–D, día y noche).</li><li><b>Por semana:</b> Scorpion SFR, Moose SFR y otras fallas, con el dinero de Scorpion SFR por semana. El dinero usa el precio por pieza: lente ${money(PRECIO_LENTE())}, lens adapter $1.30.</li></ul></div>
+    <div class="card"><h3>Pivote</h3><p>Cruza dos cosas: por ejemplo <i>Falla</i> contra <i>Línea</i>, o <i>Target</i> contra <i>Persona</i>. El valor puede ser piezas, registros o dinero. Sirve para encontrar patrones (qué target se cae más en Scorpion FF, quién registra más, etc.).</p></div>
+    <div class="card"><h3>Registros</h3><p>Lista de los registros recientes con su papeleta. Puedes borrar tu registro en las primeras 24 horas; el administrador puede borrar cualquiera.</p></div>`;
+}
+
+function pintarTodo(){ pintarGraficas(); pintarRegistros(); }
+
+/* ---------- eventos ---------- */
+document.addEventListener('click', async e => {
+  const t = e.target, g = s => t.closest(s); let x;
+  if(x = g('[data-linea]')){ F = nuevoF(); F.linea = x.dataset.linea; if(ACTIVO){ ACTIVO.parar(); ACTIVO = null; } pintarForm(); pintarPiezas(); return; }
+  if(x = g('[data-modelo]')){ F.modelo = x.dataset.modelo; pintarForm(); return; }
+  if(x = g('[data-falla]')){ F.falla = x.dataset.falla; F.enfoque = ''; F.foco = ''; F.target = ''; pintarForm(); return; }
+  if(x = g('[data-enfoque]')){ F.enfoque = x.dataset.enfoque; F.target = F.enfoque === 'NF' ? 'Mid Value' : ''; pintarForm(); return; }
+  if(x = g('[data-foco]')){ F.foco = x.dataset.foco; F.target = ''; pintarForm(); return; }
+  if(x = g('[data-target]')){ F.target = x.dataset.target; pintarForm(); return; }
+  if(x = g('[data-scan]')){ const pz = x.closest('.pz'); abrirEscaner(pz, x.dataset.scan); return; }
+  if(x = g('[data-qx]')){ F.extra.splice(+x.dataset.qx, 1); pintarPiezas(); return; }
+  if(g('#xAdd')){ const serie = $('xSerie').value.trim(); if(!serie) return; if(yaEsta(serie)) return toast('Esa pieza ya está en la lista'); F.extra.push({tipo: $('xTipo').value, serie}); $('xSerie').value = ''; pintarPiezas(); return; }
+  if(x = g('[data-foto]')){ $(x.dataset.foto === 'cam' ? 'camIn' : 'libIn').click(); return; }
+  if(g('#fQuitar')){ F.fotoData = ''; pintarPiezas(); return; }
+  if(g('#fOk')) return enviar();
+  if(x = g('[data-per]')){ PER = +x.dataset.per; pintarGraficas(); return; }
+  if(x = g('[data-zoom]')){ const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);display:grid;place-items:center;padding:16px'; d.innerHTML = `<img src="${fotoUrl(x.dataset.zoom)}" style="max-width:100%;max-height:100%;border-radius:10px">`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
+  if(x = g('[data-del]')){ if(!confirm('¿Borrar este registro de scrap?')) return; try{ await api('borrar', {method:'POST', body: JSON.stringify({key: x.dataset.del})}); REG = REG.filter(r => r.key !== x.dataset.del); toast('Borrado'); pintarTodo(); }catch(err){ alert(err.message); } return; }
+  if(x = g('[data-dia]')) return tip(e, x.dataset.dia);
+});
+document.addEventListener('change', e => { const s = e.target.closest('[data-pv]'); if(s){ PV[s.dataset.pv] = s.value; pintarPivote(periodo()); } });
+document.addEventListener('input', e => {
+  if(e.target.dataset.serie){ const k = e.target.dataset.serie; F.slots[k] = e.target.value.trim(); }
+});
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.dataset && e.target.dataset.serie){ e.preventDefault(); e.target.blur(); pintarPiezas(); } });
+document.querySelectorAll('input[data-serie]').forEach(i => i.addEventListener('change', () => pintarPiezas()));
+['camIn', 'libIn'].forEach(id => $(id).addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  try{ F.fotoData = await comprimirImagen(f, {max: 1400, kb: 260}); pintarPiezas(); }catch(err){ toast('No se pudo leer la foto'); }
+}));
 let tipEl = null;
 function tip(e, d){
   const v = window.__val?.[d]; if(!v) return;
   tipEl = tipEl || Object.assign(document.createElement('div'), {className:'tip'}); document.body.appendChild(tipEl);
   const tot = Object.values(v).reduce((a, b) => a + b, 0);
-  tipEl.innerHTML = `<b>${new Date(d + 'T12:00:00Z').toLocaleDateString('es-MX', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'})} · ${tot} pzas</b>${Object.entries(v).filter(([, n]) => n).map(([t, n]) => `<br>${nomTurno(t)}: ${n}`).join('')}`;
-  const x = Math.min(innerWidth - 230, e.clientX + 12), y2 = Math.max(10, e.clientY - 70); tipEl.style.left = x + 'px'; tipEl.style.top = y2 + 'px';
+  tipEl.innerHTML = `<b>${new Date(d + 'T12:00:00Z').toLocaleDateString('es-MX', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'})} · ${tot} pzas</b>${Object.entries(v).filter(([, n]) => n).map(([t, n]) => `<br>Turno ${t}: ${n}`).join('')}`;
+  tipEl.style.left = Math.min(innerWidth - 230, e.clientX + 12) + 'px'; tipEl.style.top = Math.max(10, e.clientY - 70) + 'px';
 }
-
-/* ---------- pintar y eventos ---------- */
-async function pintar(){
-  document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.v === vista));
-  if(vista !== 'registrar' && lector){ lector.parar(); lector = null; }
-  try{
-    if(!REG) await cargar();
-    $('out').innerHTML = vista === 'registrar' ? vRegistrar() : vista === 'registros' ? vRegistros() : vMetricas();
-    if(vista === 'registrar' && !esCelular()) $('fSerie')?.focus();
-  }catch(e){ $('out').innerHTML = `<div class="vacio">${esc(e.message)}</div>`; }
-}
-$('seg').onclick = e => { const b = e.target.closest('[data-v]'); if(b){ vista = b.dataset.v; pintar(); track('vista', {ruta:'mrb/' + vista, titulo:'MRB · ' + b.textContent.trim()}); } };
-$('out').addEventListener('click', async e => {
-  const t = e.target;
-  const g = (sel) => t.closest(sel);
-  let x;
-  if(x = g('[data-sfr]')){ F.motivo = $('fMotivo').value; F.modelo = $('fModelo').value; F.sfr = x.dataset.sfr === '1'; return pintar(); }
-  if(x = g('[data-sug]')){ const id = {motivo:'fMotivo', tipoSfr:'fTipoSfr', modelo:'fModelo'}[x.dataset.sug]; $(id).value = x.dataset.v; F[x.dataset.sug] = x.dataset.v; return; }
-  if(x = g('[data-tp]')){ F.tipoPieza = x.dataset.tp; document.querySelectorAll('[data-tp]').forEach(b => b.classList.toggle('on', b === x)); return; }
-  if(x = g('[data-lin]')){ F.linea = F.linea === x.dataset.lin ? '' : x.dataset.lin; document.querySelectorAll('[data-lin]').forEach(b => b.classList.toggle('on', b.dataset.lin === F.linea)); return; }
-  if(x = g('[data-qp]')){ F.piezas.splice(+x.dataset.qp, 1); $('fPiezas').innerHTML = piezasHTML(); return; }
-  if(g('#fAdd')){ agregarPieza($('fSerie').value); $('fSerie').value = ''; $('fSerie').focus(); return; }
-  if(g('#fCam')){ if(lector){ lector.parar(); lector = null; return; } lector = escanerEnLinea($('fLector'), c => agregarPieza(c, {callado:true}), {texto:'Apunta al código de la pieza'});
-    setTimeout(() => $('fLector')?.scrollIntoView({block:'center', behavior:'smooth'}), 150);
-    const obs = new MutationObserver(() => { if(!$('fLector')?.children.length){ lector = null; obs.disconnect(); } }); obs.observe($('fLector'), {childList:true}); return; }
-  if(x = g('[data-foto]')){ $(x.dataset.foto === 'cam' ? 'camIn' : 'libIn').click(); return; }
-  if(g('#fQuitar')){ F.fotoData = ''; $('fFoto').innerHTML = ''; return; }
-  if(g('#fOk')) return registrar();
-  if(x = g('[data-zoom]')) return verFoto(fotoUrl(x.dataset.zoom));
-  if(x = g('[data-del]')){ if(!confirm('¿Borrar este registro de scrap?')) return; try{ await api('borrar', {method:'POST', body: JSON.stringify({key: x.dataset.del})}); REG = REG.filter(r => r.key !== x.dataset.del); toast('Borrado'); pintar(); }catch(err){ alert(err.message); } return; }
-  if(g('[data-a="csv"]')) return csv();
-  if(x = g('[data-md]')){ M.dias = +x.dataset.md; return pintar(); }
-  if(x = g('[data-dia]')) return tip(e, x.dataset.dia);
-});
-$('out').addEventListener('pointermove', e => { const x = e.target.closest('[data-dia]'); if(x && e.pointerType === 'mouse') tip(e, x.dataset.dia); else if(!x && tipEl) tipEl.remove(); });
-$('out').addEventListener('keydown', e => { if(e.target.id === 'fSerie' && e.key === 'Enter'){ e.preventDefault(); agregarPieza(e.target.value); e.target.value = ''; } });
-$('out').addEventListener('input', e => {
-  if(e.target.id === 'fMotivo') F.motivo = e.target.value;
-  if(e.target.id === 'fModelo') F.modelo = e.target.value;
-  if(e.target.id === 'fTipoSfr') F.tipoSfr = e.target.value;
-  if(e.target.id === 'rq'){ R.q = e.target.value; const pos = e.target.selectionStart; pintar().then(() => { const i = $('rq'); i.focus(); i.setSelectionRange(pos, pos); }); }
-});
-$('out').addEventListener('change', e => { const s = e.target.closest('[data-r]'); if(s){ R[s.dataset.r] = s.value; pintar(); }
-  const pt = e.target.closest('[data-pt]'); if(pt) F.piezas[+pt.dataset.pt].tipo = pt.value; });
-['camIn', 'libIn'].forEach(id => $(id).addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-  try{ F.fotoData = await comprimir(f); $('fFoto').innerHTML = `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>`; }
-  catch(err){ $('fErr').textContent = 'No se pudo leer la foto.'; }
-}));
 document.addEventListener('pointerdown', e => { if(tipEl && !e.target.closest('[data-dia]')) tipEl.remove(); });
-yo().then(r => { YO = r.yo; }).catch(() => {});
-pintar();
-track('vista', {ruta:'mrb/registrar', titulo:'MRB'});
+
+let YO = null;
+(async () => {
+  try{
+    const r = await api('registros?meses=6');
+    REG = r.registros; CAT = r.catalogo;
+    yo().then(y => { YO = y.yo; }).catch(() => {});
+    $('fOk').textContent = 'Registrar scrap';
+    pintarForm(); pintarPiezas(); pintarExplica(); pintarTodo();
+    track('vista', {ruta:'mrb', titulo:'MRB'});
+  }catch(err){ $('formCard').innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+})();

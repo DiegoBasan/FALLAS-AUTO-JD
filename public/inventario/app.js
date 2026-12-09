@@ -3,6 +3,7 @@
 import {track, yo} from '/shared/cuenta.js';
 yo().catch(()=>{});   // (muestra el aviso de MODO PRUEBA en deploys de prueba)
 import {escanear} from '/shared/escaner.js';
+import {comprimirImagen} from '/shared/comprimir.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm = s => String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -21,13 +22,6 @@ const colItem = it => COL_LINEA[norm((it.lineas||[])[0])] || '#5E6B78';
 const gav = id => S.config.gavetas.find(g=>g.id===id);
 const fotoUrl = id => `/api/foto/${encodeURIComponent(id)}`;
 /* foto: se reduce a 1024 px y JPEG 70 % (≈ 80-200 KB): legible para leer etiquetas y no ocupa casi nada */
-async function comprimir(file){
-  const img = await new Promise((ok, no)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
-  const k = Math.min(1, 1024 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
-  return c.toDataURL('image/jpeg', .7);
-}
 async function subirFoto(dataUrl){
   const r = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: dataUrl})});
   const j = await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error || 'No se pudo subir la foto'); return j.id;
@@ -41,7 +35,7 @@ export function gavSVG(g, {alto=96} = {}){
   if(g.tipo === 'reja'){   // 3 repisas con varias cajas en cada una
     const W = 240, H = 150;
     const cajas = [[6,5,7,4,6],[5,7,5,6],[7,4,6,5,5]];
-    const colores = ['#4A7BD0','#D0503F','#E2A43A','#3E9E6E','#7D6BC9','#4A7BD0','#E2A43A'];
+    const colores = ['#A9AEB6','#8E949C','#BFC3C9','#9A9FA7','#B3B8BF','#838991'];   // bines en gris
     let s = `<svg viewBox="0 0 ${W} ${H}" style="height:${alto}px"><defs><pattern id="rj${g.id}" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M0 0L7 7M7 0L0 7" stroke="#9AA0A8" stroke-width=".7"/></pattern></defs>
       <rect x="6" y="6" width="${W-12}" height="${H-18}" rx="6" fill="#5F656E"/><rect x="12" y="12" width="${W-24}" height="${H-30}" rx="3" fill="url(#rj${g.id})" opacity=".55"/>`;
     const rh = (H-30)/3;
@@ -165,7 +159,7 @@ function vInicio(){
     <div class="d-acc card">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
       <div class="acc">${S.permisos.editar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
         <button class="re" data-a="retiro"><i>−</i><b>Retirar</b><small>Sacar piezas</small></button>
-        ${S.permisos.editar?'<button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button>':''}</div>
+        <button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button></div>
       <button class="undo" data-a="deshacer">↩ Deshacer mi último retiro</button></div>
     <div class="d-lista">
       ${bajos.length?`<div class="card" style="border-color:rgba(229,72,77,.4)"><b style="color:#C2292E">⚠ ${bajos.length} con poco stock</b><div class="lst" style="margin-top:8px">${bajos.slice(0,5).map(itemHTML).join('')}</div></div>`:''}
@@ -241,7 +235,7 @@ function verItem(id){
       <span>Marca</span><b>${esc(it.marca||'—')}</b><span>Equipo</span><b>${esc(it.equipo||'—')}</b><span>Dónde</span><b>${esc(lugarTxt(it)||'—')}</b>
 <span>Último cambio</span><b style="font-weight:500">${esc(it.por)} · ${fecha(it.act)}</b></div>
     ${g?`<div style="text-align:center;margin:6px 0 4px">${gavSVG(g, {alto:120})}<div class="faint" style="font-size:13px">${esc(g.n)}</div></div>`:''}
-    <div class="acts" style="flex-wrap:wrap"><button class="ok" data-b="retiro">− Retirar</button>${S.permisos.editar?'<button data-b="entrada">＋ Entrada</button>':''}</div>
+    <div class="acts" style="flex-wrap:wrap"><button class="ok" data-b="retiro">− Retirar</button><button data-b="entrada">＋ Entrada</button></div>
     <div class="acts" style="margin-top:8px;flex-wrap:wrap">${S.permisos.editar?'<button data-b="editar">✎ Editar</button>':''}<button data-b="hist">Historial</button>${S.permisos.admin?'<button data-b="eliminar" style="color:#C2292E">Eliminar</button>':''}</div>
     <div id="hItem"></div><div class="acts"><button data-x>Cerrar</button></div>`, async (e, el) => {
     if(e.target.closest('[data-zoom]')) return verFoto(fotoUrl(it.foto));
@@ -320,7 +314,7 @@ function formItem(it){
   });
   el.querySelectorAll('[data-fin]').forEach(inp => inp.addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-    try{ fotoData = await comprimir(f); el.querySelector('#ff').innerHTML = fotoHTML(); }catch(err){ el.querySelector('#fe').textContent = 'No se pudo leer la foto.'; }
+    try{ fotoData = await comprimirImagen(f, {max: 1024, kb: 180}); el.querySelector('#ff').innerHTML = fotoHTML(); }catch(err){ el.querySelector('#fe').textContent = 'No se pudo leer la foto.'; }
   }));
 }
 function formLote(){

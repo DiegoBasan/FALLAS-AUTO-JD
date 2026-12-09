@@ -76,12 +76,12 @@ Kasalis `#FF7F66` · Gecko `#8B5CF6` · Moose `#F08C00` · Scorpion `#2F6BFF` ·
 - Ancho de banda 20 créditos/GB · cómputo 10 créditos/GB-hora · 2 créditos por cada 10,000 peticiones · formularios gratis.
 
 ## MRB · registro de scrap (`/mrb/`)
-- Front: `public/mrb/index.html` + `app.js`. Servidor: `netlify/lib/mrb.mts` (`/api/mrb/*`). Blobs `mrb`: `r/<YYYY-MM>/<t>` = registro {turno, dia, num, nombre, motivo, sfr, tipoSfr, modelo, linea, piezas:[{tipo, serie}], papeleta (id de foto)}.
-- Registrar: qué fue (motivo), ¿SFR? + tipo de SFR (texto libre por ahora; Diego mandará la lista), piezas (Lente, Lens adapter, Sensor, Housing, Serializer, Otro) escaneadas, modelo, línea (opcional), **foto de la papeleta llena (obligatoria)**, comprimida a 1400 px JPEG 72 %.
-- Escáner: en celular (`pointer: coarse`) un recuadro chico con la cámara en vivo dentro del formulario (`escanerEnLinea` en `shared/escaner.js`), sigue leyendo y agrega cada pieza; en compu el campo queda listo para el escáner USB (escribe + Enter).
-- Turno por hora de la planta (UTC-6), calculado en el servidor: **420** L–J 6:00–18:00 · **421** L–J 18:00–6:00 · **422** V–D, día **y** noche (turno del fin de semana). `dia` = día en que empezó el turno.
-- Métricas: piezas, promedio por día, % SFR, pieza más tirada; barras apiladas por día y turno (colores de turno validados para daltonismo) y rankings por turno, tipo de pieza, motivo, tipo de SFR, modelo, persona y línea. Registros con filtros, búsqueda por serie y CSV.
-- Borrar: el autor en las primeras 24 h o el admin. Pruebas locales: `PRUEBA_LOCAL=1` deja fijar la hora del registro (solo con `netlify dev`).
+- Un solo tablero: 1) agregar scrap (se despliega paso a paso), 2) gráficas históricas (KPIs, por día y turno, por semana, dinero), 3) pivote, 4) registros, 5) cómo funciona.
+- Flujo: línea (Moose, Scorpion, ELK, Gecko, Otro) → si Scorpion: modelo 76 / 95 / 131 / 133.4 → falla → si SFR: Scorpion = enfoque NF (Mid Value) o FF / IF + target; Moose = RGB o NRG → BF → target. Etiqueta: "Scorpion - 95 - SFR - FF - TR", "Moose - RGB - BF - BR".
+- **Midpointing no se registra** (aviso: mal centrado, no Active Alignment); el servidor también lo rechaza.
+- Piezas: lente, lens adapter, sensor (PCBA) con imagen recortada del explotado; cada una opcional, más housing/serializer/otro. Escaneo con cámara en ventanita (QR, DataMatrix, barras). Foto de papeleta obligatoria, comprimida en el celular (`shared/comprimir.js`).
+- Dinero: precio por pieza en `PRECIO` (lente $8.70, lens adapter $1.30, tomados de la tabla de Diego). Blobs `mrb`: `r/<YYYY-MM>/<t>`. Turnos: 420 L–J día · 421 L–J noche · 422 V–D día y noche.
+- Borrar: el autor en las primeras 24 h o el admin.
 
 ## Mantenimientos (`/mantenimiento/`)
 - Front: `public/mantenimiento/index.html` + `app.js` (lista de estaciones `EST`, familias `FAM` y su orden `ORDEN_FAM`). Icono del inicio en morado (`#7A4BD8`). Servidor: `netlify/lib/mant.mts` (`/api/mant/*`, lista `ESTACIONES` con los mismos ids). Blobs `mant`: `est/<id>` = {checklist:{bloques, act, por}, ultimo, etiqueta, backup}; `h/<id>/<t>` = historial (mant, backup, checklist).

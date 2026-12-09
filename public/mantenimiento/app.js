@@ -5,7 +5,7 @@
    Ingeniería edita el checklist (pasos, notas, fotos y clips de video que se reproducen en bucle).
    Datos en /api/mant/* (netlify/lib/mant.mts). */
 import {track, yo, toast} from '/shared/cuenta.js';
-import {grabarClip} from '/shared/video.js';
+import {comprimirImagen, comprimirVideo} from '/shared/comprimir.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -136,6 +136,7 @@ function htmlEst(){
       ? '<button class="btn dk" data-terminar>✓ Terminar mantenimiento</button>'
       : `<button class="btn" data-terminar>${total ? `Terminar con ${total - hechos} paso${total - hechos === 1 ? '' : 's'} sin hacer` : 'Terminar mantenimiento'}</button>`}
       <button class="btn" data-backup>💾 Registrar backup de hoy</button></div>
+    ${D.checklist?.plantilla ? '<p class="faint" style="font-size:12.5px;margin:10px 4px 0">Rutina base de Gecko (de Diego). Al guardar un checklist propio, reemplaza esta.</p>' : ''}
     ${D.checklist?.act ? `<p class="faint" style="font-size:12px;margin:10px 4px 0">Checklist actualizado por ${esc(D.checklist.por)} el ${fAnio(D.checklist.act)}</p>` : ''}
     <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div><b>${x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
 }
@@ -173,11 +174,6 @@ function pintarEditor(){
 }
 const crecer = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
 const bloque = el => { const w = el.closest('[data-k]'); return w && ED.find(b => b.k === +w.dataset.k); };
-async function comprimir(file){
-  const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
-  const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); return c.toDataURL('image/jpeg', .72);
-}
 async function subir(b){
   b.sub = 'subiendo'; if(ED) pintarEditor();
   try{ const r = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: b.prev})}); const j = await r.json(); if(!r.ok) throw new Error(j.error); b.foto = j.id; b.sub = null; }
@@ -187,11 +183,11 @@ async function subir(b){
 /* un archivo de la galería o de la cámara: foto se comprime; video se graba en bucle (tarda lo que dura el clip, máx. 20 s) */
 async function agregarArchivo(file){
   if(file.type.startsWith('video/')){
-    toast('Preparando el video en bucle… tarda lo que dura el clip');
-    const data = await grabarClip(file);
+    toast('Comprimiendo el video en bucle… tarda lo que dura el clip');
+    const data = await comprimirVideo(file);
     const b = {k: ++kk, t:'foto', video: true, prev: data, cap: ''}; ED.push(b); pintarEditor(); await subir(b);
   } else {
-    const b = {k: ++kk, t:'foto', prev: await comprimir(file), cap: ''}; ED.push(b); await subir(b);
+    const b = {k: ++kk, t:'foto', prev: await comprimirImagen(file, {max: 1100, kb: 200}), cap: ''}; ED.push(b); await subir(b);
   }
 }
 async function guardar(){

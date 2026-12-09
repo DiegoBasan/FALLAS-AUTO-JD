@@ -28,11 +28,14 @@ export const esCelular = () => matchMedia('(pointer: coarse)').matches;
 
 /* lector para un <video> ya corriendo: devuelve async () => texto|null */
 async function crearLector(video){
+  // QR, DataMatrix y códigos de barras (1D y 2D)
+  const FORMATOS = ['qr_code', 'data_matrix', 'code_128', 'code_39', 'code_93', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'pdf417', 'aztec', 'codabar'];
   if ('BarcodeDetector' in window) {
-    try { const det = new BarcodeDetector(); await det.detect(document.createElement('canvas')); return async () => (await det.detect(video))[0]?.rawValue || null; } catch (e) {}
+    try { const det = new BarcodeDetector({formats: FORMATOS}); await det.detect(document.createElement('canvas')); return async () => (await det.detect(video))[0]?.rawValue || null; } catch (e) {}
   }
   const Z = await cargarZX();
   const hints = new Map(); hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  if(Z.BarcodeFormat) hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, ['QR_CODE','DATA_MATRIX','CODE_128','CODE_39','CODE_93','EAN_13','EAN_8','UPC_A','UPC_E','ITF','PDF_417','AZTEC','CODABAR'].filter(f => Z.BarcodeFormat[f] !== undefined).map(f => Z.BarcodeFormat[f]));
   const lector = new Z.MultiFormatReader(); lector.setHints(hints);
   const c = document.createElement('canvas'), ctx = c.getContext('2d', { willReadFrequently: true });
   return async () => {

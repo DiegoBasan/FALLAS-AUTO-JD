@@ -21,7 +21,23 @@ const err = (m: string, s = 400) => json({ error: m }, s);
 const txt = (v: unknown, max = 300) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, max);
 const unMes = (t: number) => { const d = new Date(t); d.setUTCMonth(d.getUTCMonth() + 1); return d.getTime(); };
 
-async function leer(id: string) { return ((await st().get(`est/${id}`, { type: "json" })) as any) || { checklist: { bloques: [] } }; }
+/* rutina base de mantenimiento Gecko (de Diego): aplica a todas las de Gecko menos cartridge y gasket.
+   Se muestra mientras nadie haya guardado un checklist propio; al guardar, se reemplaza. */
+export const RUTINA_GECKO = [
+  "Recoger todos los tornillos tirados dentro y fuera de la estación, incluyendo los que puedan estar desfasados o estorbando en el feeder de tornillos.",
+  "Con una toalla con alcohol, limpiar toda la superficie: el feeder, el gantry, la fixtura, láminas, etc.",
+  "Validar que los sensores de los clamps hagan buen contacto y que sus tuercas estén bien apretadas, correspondientes a las marcas de apriete.",
+  "Revisar que el filtro de aire no esté sucio; si está sucio, cambiar el filtro.",
+  "Revisar el ruteo de los cables que pasan por la oruga: que ninguno se esté ahorcando, que todos estén bien acomodados, que ninguna corbata esté cortando el cable, y que los conectores de la cámara y del torque estén bien apretados.",
+  "Revisar las marcas de la fixtura: que no se hayan recorrido, dañado o aflojado. La pieza debe quedar fija, sin margen de movimiento, y debe poderse colocar y retirar sin problema.",
+];
+const GECKO_RUTINA = ["lens-adapter-gecko", "ampseal-attach-gecko", "bottom-attach-gecko", "leds-attach-gecko", "moisture-absorber-gecko", "final-assy-gecko"];
+async function leer(id: string) {
+  const d = ((await st().get(`est/${id}`, { type: "json" })) as any) || { checklist: { bloques: [] } };
+  if (!(d.checklist?.bloques || []).length && GECKO_RUTINA.includes(id))
+    d.checklist = { bloques: RUTINA_GECKO.map(txt => ({ t: "paso", txt })), act: null, por: "Rutina base Gecko", plantilla: true };
+  return d;
+}
 async function historial(id: string, tipo: string, d: Record<string, unknown>, s: Sesion) {
   const t = Date.now(); await st().setJSON(`h/${id}/${t.toString(36)}`, { tipo, t, num: s.num, nombre: s.nombre, ...d });
 }

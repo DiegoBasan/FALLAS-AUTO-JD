@@ -31,6 +31,7 @@ export const CONFIG_BASE = {
     { id: "g1", n: "Gaveta Piso", tipo: "piso" },
     { id: "g2", n: "Gaveta de reja", tipo: "reja" },
     { id: "kasalis-scorpion", n: "Kasalis Scorpion", tipo: "maquina" },
+    { id: "kasalis-elk", n: "Kasalis ELK", tipo: "maquina" },
   ],
 };
 
@@ -171,7 +172,13 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
         const mv = await movimiento({ tipo: "deshacer", id: m.id, pn: r.it.pn, desc: r.it.desc, delta: -m.delta, antes: r.antes, despues: r.it.cant, nota: `Deshizo el retiro del ${new Date(m.t).toLocaleString("es-MX", { timeZone: "America/Chihuahua" })}` }, s);
         return json({ ok: true, item: r.it, mov: mv });
       }
-      if (!puede("tecnico")) return err("Tu nivel solo permite retirar material.", 403);
+      if (op === "entrada") {
+        const cant = num(d.cant); if (cant < 1) return err("Cantidad inválida.");
+        const r = await mutar(doc => { const it = doc.items[d.id]; if (!it) throw new Error("No existe ese material."); const antes = it.cant; it.cant += cant; it.act = new Date().toISOString(); it.por = s.nombre; return { it: { ...it }, antes }; });
+        const mv = await movimiento({ tipo: "entrada", id: d.id, pn: r.it.pn, desc: r.it.desc, delta: cant, antes: r.antes, despues: r.it.cant, nota: txt(d.nota, 500) }, s);
+        return json({ ok: true, item: r.it, mov: mv });
+      }
+      if (!puede("tecnico")) return err("Tu nivel solo permite sacar y meter material.", 403);
       if (op === "alta") {
         const base = limpiarItem(d.item || {}, cfg);
         if (!base.desc) return err("Escribe la descripción.");
@@ -185,12 +192,6 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
         });
         const mv = await movimiento({ tipo: "alta", id: r.id, pn: r.pn, desc: r.desc, delta: r.cant, antes: 0, despues: r.cant, nota: txt(d.nota, 500) }, s);
         return json({ ok: true, item: r, mov: mv }, 201);
-      }
-      if (op === "entrada") {
-        const cant = num(d.cant); if (cant < 1) return err("Cantidad inválida.");
-        const r = await mutar(doc => { const it = doc.items[d.id]; if (!it) throw new Error("No existe ese material."); const antes = it.cant; it.cant += cant; it.act = new Date().toISOString(); it.por = s.nombre; return { it: { ...it }, antes }; });
-        const mv = await movimiento({ tipo: "entrada", id: d.id, pn: r.it.pn, desc: r.it.desc, delta: cant, antes: r.antes, despues: r.it.cant, nota: txt(d.nota, 500) }, s);
-        return json({ ok: true, item: r.it, mov: mv });
       }
       if (op === "editar") {
         const r = await mutar(doc => {
