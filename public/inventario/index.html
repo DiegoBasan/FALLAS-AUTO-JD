@@ -26,7 +26,7 @@ main{max-width:1200px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px
 h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2)}
 .q{position:relative}
 .q input{width:100%;box-sizing:border-box;height:52px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-size:16px;padding:0 14px 0 44px}
-.q svg{position:absolute;left:14px;top:15px;width:20px;height:20px;color:var(--ink3)}
+
 .acc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
 .acc button{border:1.5px solid var(--line);border-radius:20px;padding:14px 8px;background:var(--surface);color:inherit;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
 .acc button i{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-size:24px;font-weight:800}
@@ -36,36 +36,39 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .acc .en{background:rgba(47,107,255,.07);border-color:rgba(47,107,255,.35)} .acc .en i{background:#2F6BFF}
 .undo{width:100%;margin-top:10px;height:46px;border-radius:14px;border:0;background:var(--surface2);color:var(--ink);font:inherit;font-weight:800;font-size:14.5px;cursor:pointer}
 .cols{display:grid;gap:12px}
-@media(min-width:960px){.cols{grid-template-columns:1.1fr 1fr}}
-/* inicio: en celular todo en una columna (mismo orden de siempre); en compu, tablero: indicadores arriba,
-   a la izquierda puntas, interposers y movimientos; a la derecha buscar y material */
-.dash{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
-.d-kpi{display:none;order:0}
-.kpi{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 16px}
-.kpi span{display:block;font-size:12.5px;color:var(--ink2);font-weight:600}
-.kpi b{display:block;font-size:26px;letter-spacing:-.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+/* tablero: celular = una columna (buscar y acciones, contadores, material, movimientos).
+   compu = dos columnas: a la izquierda material (ocupa todo el alto), a la derecha acciones, contadores y movimientos */
+.dash{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.d-kpi{display:none}
+.d-izq,.d-side{display:contents}
+.d-acc{order:1}
+.ipc{order:2}
+.d-lista{order:3;min-width:0}
+.d-mov{order:4}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.kpi span{display:block;font-size:12px;color:var(--ink2);font-weight:600}
+.kpi b{display:block;font-size:24px;letter-spacing:-.5px;margin-top:2px;font-variant-numeric:tabular-nums}
 .kpi.mal b{color:#C2292E}
 :root[data-theme="dark"] .kpi.mal b{color:#ff7a7d}
-.d-side{display:contents}
-.d-side .ipc{order:1}
-.d-acc{order:2;min-width:0}
-.d-mov{order:3}
-.d-lista{order:4;min-width:0}
-.d-side .card{margin-bottom:0}
+.d-acc{margin-bottom:0}
+.d-mov{margin-bottom:0}
+.card.ipc{margin-bottom:0}
+.lbrow{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.lbrow h3.lb{margin:18px 4px 8px}
+.btn.sm{height:34px;padding:0 12px;font-size:13px}
 @media(min-width:900px){
-  main{max-width:1280px}
-  .dash{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);grid-template-areas:"kpi kpi" "acc side" "lista side";align-items:start;gap:16px}
-  .d-kpi{display:grid;grid-area:kpi;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-  .d-side{display:grid;grid-area:side;gap:12px;align-content:start;position:sticky;top:12px}
-  .d-side .ipc{order:0}
+  main{max-width:1440px}
+  .dash{grid-template-columns:minmax(0,1fr) minmax(300px,380px);grid-template-areas:"kpi kpi" "izq side";align-items:start;gap:12px 14px}
+  .d-kpi{display:grid;grid-area:kpi;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .d-izq{display:flex;flex-direction:column;gap:12px;grid-area:izq;min-width:0}
+  .d-side{display:flex;flex-direction:column;gap:12px;grid-area:side;position:sticky;top:64px}
+  .d-acc,.d-lista,.ipc,.d-mov{order:0}
+  .d-lista .lst{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .d-acc .acc{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .d-izq .card.d-acc{padding:12px 14px}
   .d-side .ipg{grid-template-columns:repeat(2,minmax(0,1fr))}
   .d-side .ipg button{min-width:0}
-  .d-acc{grid-area:acc}
-  .d-lista{grid-area:lista}
-  .d-lista .lst{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .d-acc .acc{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-
 .mv{display:flex;gap:10px;padding:10px 2px;border-top:1px solid var(--line);font-size:14px;cursor:pointer}
 .mv:first-child{border-top:0}
 .mv .k{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:0 0 auto;font-size:15px}
@@ -130,9 +133,11 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 @media(max-width:600px){.cfg .gl{grid-template-columns:1fr 30px}.cfg .gl input[data-k=n]{grid-column:1/-1}}
 .xdel{border:0;background:none;color:#C2292E;font-size:20px;cursor:pointer}
 /* escáner, fotos y búsqueda visual */
-.q .scan{position:absolute;right:6px;top:6px;width:40px;height:40px;border-radius:12px;border:0;background:var(--surface2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.q{display:flex;align-items:center}.q>svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--ink3);pointer-events:none}
+.qbtns{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:6px}
+.q .scan{width:40px;height:40px;border-radius:12px;border:0;background:var(--surface2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .q .scan svg{position:static;width:22px;height:22px;color:inherit}
-.q input{padding-right:54px}
+.q input{padding-right:100px}
 .it .ar{overflow:hidden}.it .ar img{width:100%;height:100%;object-fit:cover}
 .fgr{display:block;width:100%;max-height:44vh;object-fit:contain;background:var(--surface2);border-radius:18px;margin:0 0 12px;cursor:zoom-in}
 .fprev{position:relative;border-radius:16px;overflow:hidden;background:var(--surface2);margin-bottom:8px}
@@ -169,12 +174,11 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .ipn .ok{color:#17744D}.ipn .ko{color:#C2292E}
 :root[data-theme="dark"] .ipn .ok{color:#4cc27f}:root[data-theme="dark"] .ipn .ko{color:#ff7a7d}
 </style></head><body><main>
-<div class="top"><h1>Inventario</h1><button class="round" data-theme-toggle></button></div>
+<div class="top"><h1>Inventario</h1><button class="round" id="btnCfg" data-bar hidden title="Configuración" aria-label="Configuración"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M2 12h3m14 0h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button><button class="round" data-theme-toggle data-bar></button></div>
 <nav class="seg" id="seg">
   <button data-v="inicio" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>Inicio</button>
   <button data-v="buscar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Búsqueda</button>
   <button data-v="historial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Historial</button>
-  <button data-v="config" id="segCfg" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M2 12h3m14 0h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Configuración</button>
 </nav>
 <div id="out"><div class="empty">Cargando inventario…</div></div>
 </main>

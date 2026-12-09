@@ -77,3 +77,62 @@ button,.gnav,.seg,[data-go],.mode,.row,.link,.tile{-webkit-user-select:none;user
 
 /* aviso "Powered by Netlify" del plan gratis: Netlify permite apagarlo (Project configuration → General); esto lo oculta mientras tanto */
 #nl-badge-frame{display:none!important}
+
+/* ===== compu: todo un poco más compacto para que quepa más información en la pantalla ===== */
+@media (min-width:900px){
+  body{font-size:13px;line-height:1.4}
+  h1{font-size:22px!important}
+  .card{padding:12px 14px}
+  .tile{min-height:0!important;padding:12px 14px!important}
+  .tile .ic{width:38px!important;height:38px!important}
+}
+
+/* ===== Modo Test: diseño corporativo (se activa en Cuenta). Barra superior azul Jabil, bordes más chicos. ===== */
+html.modo-test{--jb:#00529B;--jb-ink:#fff;--bg:#f2f4f7;--surface:#ffffff;--surface2:#e6eaf0;--surface3:#d7dde6;
+  --ink:#14202e;--ink2:#56616f;--ink3:#8b95a2;--line:rgba(16,40,70,.13);--invert:#14202e;--invert-ink:#ffffff;
+  --accent:#00529B;--shadow:0 1px 2px rgba(10,30,60,.07),0 2px 10px rgba(10,30,60,.05);--r:10px}
+html.modo-test[data-theme="dark"]{--bg:#0d131b;--surface:#17202b;--surface2:#212c3a;--surface3:#2b3848;
+  --ink:#e7edf4;--ink2:#9aa7b6;--ink3:#67778a;--line:rgba(255,255,255,.1);--invert:#e7edf4;--invert-ink:#0d131b;--accent:#7fb2f0;--shadow:0 2px 12px rgba(0,0,0,.35)}
+html.modo-test .gnav{display:none!important}
+html.modo-test body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+/* barra superior */
+html.modo-test .jbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:14px;min-height:52px;padding:calc(env(safe-area-inset-top)) 16px 0;background:var(--jb);color:var(--jb-ink);box-shadow:0 2px 10px rgba(0,20,50,.22)}
+html.modo-test .jbar{height:calc(52px + env(safe-area-inset-top))}
+html.modo-test .jlogo{flex:0 0 auto;color:#fff;font-weight:800;font-size:17px;letter-spacing:.14em;text-decoration:none;padding-right:4px}
+html.modo-test .jtit{font-weight:700;font-size:14.5px;letter-spacing:.1px;white-space:nowrap;padding-left:14px;border-left:1px solid rgba(255,255,255,.28);flex:0 0 auto}
+html.modo-test .jnav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;padding:4px 0}
+html.modo-test .jnav::-webkit-scrollbar{display:none}
+html.modo-test .jnav a{color:rgba(255,255,255,.8);font-weight:600;font-size:13px;padding:7px 11px;border-radius:8px;white-space:nowrap;transition:background .15s}
+html.modo-test .jnav a:hover{background:rgba(255,255,255,.12)}
+html.modo-test .jnav a.on{background:rgba(255,255,255,.2);color:#fff}
+html.modo-test .jact{display:flex;gap:6px;align-items:center;flex:0 0 auto;margin-left:auto}
+html.modo-test .jact>*{width:34px!important;height:34px!important;border-radius:8px!important;background:rgba(255,255,255,.12)!important;border:0!important;color:#fff!important;display:grid;place-items:center;cursor:pointer}
+html.modo-test .jact>[hidden]{display:none!important}
+html.modo-test .top [data-theme-toggle]:not([data-bar]){display:none}
+/* bordes más chicos en todo el sistema (las pastillas pasan a rectángulos redondeados) */
+html.modo-test .card,html.modo-test .tile,html.modo-test .kpi,html.modo-test .it,html.modo-test .mini,html.modo-test .reg,html.modo-test .mv,
+html.modo-test .sh .pp,html.modo-test .ap-sh .pp,html.modo-test .acc button,html.modo-test .ipg button,html.modo-test .mosaico button,
+html.modo-test .gav button,html.modo-test .pz,html.modo-test .etq,html.modo-test .aviso,html.modo-test .fprev,html.modo-test .foto,
+html.modo-test .ap,html.modo-test .search,html.modo-test .q input,html.modo-test .btn,html.modo-test .pill,html.modo-test .chips button,
+html.modo-test .per button,html.modo-test .maq a,html.modo-test .seg,html.modo-test .seg a,html.modo-test .tag,html.modo-test .sh input,
+html.modo-test .sh select,html.modo-test .sh textarea,html.modo-test .toast,html.modo-test .undo,html.modo-test .go,html.modo-test .pick button,
+html.modo-test .filt select,html.modo-test .round,html.modo-test .qty button,html.modo-test .qty input,html.modo-test .pvt select,
+html.modo-test .ipg img,html.modo-test .ap img,html.modo-test .chips,html.modo-test .bajo,html.modo-test .ot,html.modo-test .gl input,
+html.modo-test .gl select,html.modo-test .cfg textarea,html.modo-test .reg img,html.modo-test .it .ar,html.modo-test .mv .k,html.modo-test .ipth img,
+html.modo-test .otros>a,html.modo-test .tiles>a,html.modo-test .otros .ic,html.modo-test .tile .ic,html.modo-test .mini .ic,html.modo-test .kpi,
+html.modo-test .d-kpi .kpi{border-radius:10px!important}
+html.modo-test .card,html.modo-test .sh .pp,html.modo-test .ap-sh .pp{border-radius:12px!important}
+html.modo-test .btn,html.modo-test .pill,html.modo-test .chips button,html.modo-test .per button,html.modo-test .maq a,html.modo-test .pick button,html.modo-test .gav button{border-radius:8px!important}
+html.modo-test .seg{border-radius:10px!important}
+html.modo-test .seg a{border-radius:8px!important}
+html.modo-test .go{height:50px}
+html.modo-test .tile.big{background:var(--surface)!important}
+html.modo-test .tile.big .ic,html.modo-test .tile .ic{border-radius:9px!important}
+html.modo-test h3.lb,html.modo-test .lb{color:var(--jb)}
+html.modo-test :root[data-theme="dark"] h3.lb{color:#7fb2f0}
+html.modo-test .card,html.modo-test .tile,html.modo-test .mini{box-shadow:var(--shadow)}
+html.modo-test .search{height:44px!important;box-shadow:none}
+html.modo-test .search input{height:42px!important}
+
+/* Modo Test: el aviso de prueba va debajo de la barra azul, para no tapar sus pestañas */
+html.modo-test #jdPrueba{top:62px !important;left:12px !important;transform:none !important}

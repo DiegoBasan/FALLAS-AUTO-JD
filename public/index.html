@@ -16,45 +16,78 @@
 <link rel="stylesheet" href="/shared/ui.css">
 <style>
 body{font-family:Inter,system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 16px var(--pad-b)}
-.top{position:static;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.hola{font-size:14px;color:var(--ink2);font-weight:500}
-h1{font-size:30px;margin:0;letter-spacing:-.6px;line-height:1.1}
-.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:999px;padding:0 6px 0 16px;border:1px solid var(--line);height:52px;margin:18px 0 6px}
-.search input{flex:1;border:0;outline:0;background:transparent;font-size:16px;height:50px;min-width:0}
-.search button{border:0;height:40px;padding:0 16px;border-radius:99px;background:var(--invert);color:var(--invert-ink);font-weight:700;cursor:pointer}
-.hint{font-size:12.5px;color:var(--ink3);margin:0 6px 4px}
-h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.8px;margin:24px 4px 10px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.tile{position:relative;display:flex;flex-direction:column;gap:10px;min-height:150px;padding:16px;border-radius:24px;background:var(--surface);border:1px solid var(--line);overflow:hidden;transition:transform .15s}
-.tile:active{transform:scale(.97)}
-.tile .ic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;color:#fff;background:var(--c);box-shadow:0 8px 18px color-mix(in srgb,var(--c) 35%,transparent)}
-.tile .ic svg{width:25px;height:25px}
-.tile b{font-size:17px;letter-spacing:-.2px;line-height:1.2}
-.tile small{font-size:12.5px;color:var(--ink2);line-height:1.35;margin-top:-4px}
-.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;min-height:0}
-.tile.wide .t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.tile.wide small{margin-top:0}
-.tile.big{grid-column:1/-1;min-height:0;flex-direction:row;align-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,var(--surface)),var(--surface) 70%)}
-.tile.big .t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.tile.big .ic{width:56px;height:56px;border-radius:18px}
-.go{color:var(--ink3);font-size:20px}
-.maq{display:flex;gap:8px;flex-wrap:wrap}
-.maq a{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-weight:600}
-.maq a i{width:10px;height:10px;border-radius:50%;background:var(--c)}
-.yo{margin-top:24px;padding:14px 16px;border-radius:20px;border:1.5px dashed var(--line);color:var(--ink2);font-size:13.5px;line-height:1.5}
-@media (min-width:700px){ .tiles{grid-template-columns:repeat(4,1fr)} .tile.big{grid-column:span 2} }
-.otros{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-@media (min-width:700px){ .otros{grid-template-columns:repeat(4,1fr)} }
-.mini{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;gap:0 10px;align-items:center;padding:10px 12px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
-.mini:active{transform:scale(.97)}
-.mini .ic{grid-row:1/3;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;background:var(--c)}
-.mini .ic svg{width:19px;height:19px}
-.mini b{font-size:14px;line-height:1.2}
-.mini small{font-size:11.5px;color:var(--ink2);line-height:1.3}
+main{max-width:1480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 14px var(--pad-b)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hola{font-size:13px;color:var(--ink2);font-weight:600}
+h1{font-size:26px;margin:0;letter-spacing:-.5px;line-height:1.1}
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:999px;padding:0 6px 0 16px;border:1px solid var(--line);height:50px;margin:14px 0 4px}
+.search input{flex:1;border:0;outline:0;background:transparent;font-size:16px;height:48px;min-width:0}
+.search button{border:0;height:38px;padding:0 16px;border-radius:99px;background:var(--invert);color:var(--invert-ink);font-weight:700;cursor:pointer}
+.hint{font-size:12.5px;color:var(--ink3);margin:0 6px 2px}
+/* tablero de inicio: celular = una columna en este orden (apps, widgets, mantenimientos y aportaciones);
+   compu = tres columnas: apps · inventario y MRB · mantenimientos y aportaciones */
+.home{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin-top:12px}
+.col{display:grid;gap:12px;align-content:start;min-width:0}
+@media(min-width:1000px){.home{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1fr);align-items:start}}
+h3.lb{font-size:11.5px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:.8px;margin:6px 4px 0}
+.apps{display:grid;gap:8px}
+.app{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.app:active{transform:scale(.98)}
+.app .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--c)}
+.app .ic svg{width:21px;height:21px}
+.app b{display:block;font-size:15px;letter-spacing:-.2px;line-height:1.2}
+.app small{font-size:12px;color:var(--ink2);line-height:1.3}
+.app .go{color:var(--ink3);font-size:20px}
+.maq{display:flex;gap:6px;flex-wrap:wrap}
+.maq a{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-weight:600;font-size:13px}
+.maq a i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.otros{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mini{display:grid;grid-template-columns:30px 1fr;gap:0 9px;align-items:center;padding:8px 10px;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
+.mini .ic{grid-row:1/3;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:#fff;background:var(--c)}
+.mini .ic svg{width:17px;height:17px}
+.mini b{font-size:13px;line-height:1.2}
+.mini small{font-size:11px;color:var(--ink2);line-height:1.25}
+/* widgets */
+.w{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;min-width:0}
+.w h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
+.w h4 a{margin-left:auto;font-size:12px;font-weight:700;color:var(--ink2)}
+.w .sub{font-size:12px;color:var(--ink2);margin:-4px 0 8px}
+.cnt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cnt div{display:grid;gap:1px;padding:7px 9px;border-radius:12px;background:var(--surface2)}
+.cnt span{font-size:12px;color:var(--ink2);font-weight:600;line-height:1.2}
+.cnt b{font-size:20px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.cnt small{font-size:11px;color:var(--ink3)}
+.ok{color:#17744D}.ko{color:#C2292E}
+:root[data-theme="dark"] .ok{color:#4cc27f}:root[data-theme="dark"] .ko{color:#ff7a7d}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.kp div{padding:8px 10px;border-radius:12px;background:var(--surface2)}
+.kp span{font-size:11.5px;color:var(--ink2);font-weight:600;display:block}
+.kp b{font-size:19px;letter-spacing:-.4px;font-variant-numeric:tabular-nums;display:block;line-height:1.2}
+.kp small{font-size:11px;color:var(--ink3)}
+svg.mini-bars{width:100%;height:auto;display:block}
+svg.mini-bars text{fill:var(--ink3);font:10px Inter,system-ui,sans-serif}
+.fl{display:grid;gap:5px}
+.fl .r{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto 46px;gap:7px;align-items:center;font-size:12.5px}
+.fl .r span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl .tr{height:10px;background:var(--surface2);border-radius:0 4px 4px 0;position:relative}
+.fl .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--c,#E5484D)}
+.fl b{font-variant-numeric:tabular-nums;text-align:right}
+.fl em{font-style:normal;font-size:11.5px;font-weight:800;text-align:right}
+.mt{display:grid;gap:4px}
+.mt a{display:grid;grid-template-columns:8px 1fr auto;gap:8px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.mt a:last-child{border-bottom:0}
+.mt i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.mt small{font-size:11.5px;color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ap{display:grid;gap:6px}
+.ap div{padding:7px 9px;border-radius:12px;background:var(--surface2);font-size:12.5px;line-height:1.35}
+.ap b{font-size:12.5px} .ap span{display:block;color:var(--ink2);font-size:11.5px}
+.ap em{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:6px;background:rgba(224,163,46,.25);color:#8A5A00;margin-left:4px}
+.ap em.ok{background:rgba(34,160,107,.18);color:#17744D}
+.vacio{font-size:12.5px;color:var(--ink3);padding:6px 2px}
+.yo{margin-top:12px;padding:12px 14px;border-radius:16px;border:1.5px dashed var(--line);color:var(--ink2);font-size:13px;line-height:1.5}
 </style></head><body>
 <main>
-  <div class="top"><div><div class="hola" id="hola">JD Fallas</div><h1>¿Qué está fallando?</h1></div><button class="round" data-theme-toggle></button></div>
+  <div class="top"><div><div class="hola" id="hola">JD Fallas</div><h1>¿Qué está fallando?</h1></div><button class="round" data-theme-toggle data-bar></button></div>
   <form class="search" id="f" role="search">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--ink3);flex:none"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Código o palabra: 102, pogo…">
@@ -62,32 +95,54 @@ h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;
   </form>
   <div class="hint">Un número busca el código en la Kasalis; una palabra busca en todo.</div>
 
-  <h3 class="lb">Secciones</h3>
-  <div class="tiles">
-    <a class="tile big" href="/buscador-kasalis/" style="--c:#FF7F66"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></span><span class="t"><b>Fallas Kasalis</b><small>Pixid 500: códigos, flujos y guías del programa</small></span><span class="go">›</span></a>
-    <a class="tile big" href="/fallas-linea/" style="--c:#2F6BFF"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="5" height="6" rx="1.2"/><rect x="9.5" y="9" width="5" height="6" rx="1.2"/><rect x="16.5" y="9" width="5" height="6" rx="1.2"/><path d="M2 19h20"/></svg></span><span class="t"><b>Fallas de línea</b><small>Gecko, Moose, Scorpion y hornos</small></span><span class="go">›</span></a>
-    <a class="tile big" href="/inventario/" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg></span><span class="t"><b>Inventario de spare</b><small>Dónde está, cuánto hay, quién lo sacó</small></span><span class="go">›</span></a>
-    <a class="tile big" href="/mrb/" style="--c:#E5484D"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span><span class="t"><b>MRB · Scrap</b><small>Registrar lo que se tira y ver métricas por turno</small></span><span class="go">›</span></a>
-    <a class="tile big" href="/mantenimiento/" style="--c:#7A5230"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="5" height="6" rx="1.2"/><rect x="9.5" y="9" width="5" height="6" rx="1.2"/><rect x="16.5" y="9" width="5" height="6" rx="1.2"/><path d="M2 19h20"/></svg></span><span class="t"><b>Mantenimientos</b><small>Checklist por estación, etiqueta y backup</small></span><span class="go">›</span></a>
-  </div>
+  <div class="home">
+    <!-- columna 1: todas las apps, líneas y consulta -->
+    <section class="col">
+      <h3 class="lb">Aplicaciones</h3>
+      <div class="apps">
+        <a class="app" href="/buscador-kasalis/" style="--c:#FF7F66"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></span><span><b>Fallas Kasalis</b><small>Pixid 500: códigos, flujos y guías</small></span><span class="go">›</span></a>
+        <a class="app" href="/fallas-linea/" style="--c:#2F6BFF"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="5" height="6" rx="1.2"/><rect x="9.5" y="9" width="5" height="6" rx="1.2"/><rect x="16.5" y="9" width="5" height="6" rx="1.2"/><path d="M2 19h20"/></svg></span><span><b>Fallas de línea</b><small>Gecko, Moose, Scorpion y hornos</small></span><span class="go">›</span></a>
+        <a class="app" href="/inventario/" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg></span><span><b>Inventario de spare</b><small>Dónde está, cuánto hay, quién lo sacó</small></span><span class="go">›</span></a>
+        <a class="app" href="/mrb/" style="--c:#E5484D"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></span><span><b>MRB · Scrap</b><small>Registrar lo que se tira y ver métricas</small></span><span class="go">›</span></a>
+        <a class="app" href="/mantenimiento/" style="--c:#7A5230"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="9" width="5" height="6" rx="1.2"/><rect x="9.5" y="9" width="5" height="6" rx="1.2"/><rect x="16.5" y="9" width="5" height="6" rx="1.2"/><path d="M2 19h20"/></svg></span><span><b>Mantenimientos</b><small>Checklist por estación, etiqueta y backup</small></span><span class="go">›</span></a>
+      </div>
 
-  <h3 class="lb">Ir directo a una línea</h3>
-  <div class="maq">
-    <a href="/buscador-kasalis/" style="--c:#FF7F66"><i></i>Kasalis</a>
-    <a href="/fallas-linea/?f=gecko" style="--c:#8B5CF6"><i></i>Gecko</a>
-    <a href="/fallas-linea/?f=moose" style="--c:#F08C00"><i></i>Moose</a>
-    <a href="/fallas-linea/?f=scorpion" style="--c:#2F6BFF"><i></i>Scorpion</a>
-    <a href="/fallas-linea/?f=horno" style="--c:#8A8A90"><i></i>Hornos</a>
-    <a href="/fallas-linea/?f=general" style="--c:#5E6B78"><i></i>General</a>
-  </div>
+      <h3 class="lb">Ir directo a una línea</h3>
+      <div class="maq">
+        <a href="/buscador-kasalis/" style="--c:#FF7F66"><i></i>Kasalis</a>
+        <a href="/fallas-linea/?f=gecko" style="--c:#8B5CF6"><i></i>Gecko</a>
+        <a href="/fallas-linea/?f=moose" style="--c:#F08C00"><i></i>Moose</a>
+        <a href="/fallas-linea/?f=scorpion" style="--c:#2F6BFF"><i></i>Scorpion</a>
+        <a href="/fallas-linea/?f=infurrow" style="--c:#8A8A90"><i></i>Infurrow</a>
+        <a href="/fallas-linea/?f=badger" style="--c:#5E6B78"><i></i>Badger</a>
+        <a href="/fallas-linea/?f=horno" style="--c:#8A8A90"><i></i>Hornos</a>
+      </div>
 
+      <h3 class="lb">Consulta y administración</h3>
+      <div class="otros">
+        <a class="mini" href="/docs/" style="--c:#8A8A90"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><b>Documentos</b><small>Manual, códigos, parámetros</small></a>
+        <a class="mini" href="/buscador-kasalis/#guias" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></span><b>Guías Kasalis</b><small>Paso a paso del programa</small></a>
+        <a class="mini" href="/fallas-linea/#procesos" style="--c:#F08C00"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span><b>Procesos de línea</b><small>DELO, hornos, recetas, fixturas</small></a>
+        <a class="mini" id="adm" href="/admin/" style="--c:#141416" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Panel admin</b><small>Aportaciones, actividad y usuarios</small></a>
+      </div>
+    </section>
 
-  <h3 class="lb">Consulta y administración</h3>
-  <div class="otros">
-    <a class="mini" href="/docs/" style="--c:#8A8A90"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span><b>Documentos</b><small>Manual, códigos de error, parámetros</small></a>
-    <a class="mini" href="/buscador-kasalis/#guias" style="--c:#12A594"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></span><b>Guías Kasalis</b><small>Paso a paso del programa</small></a>
-    <a class="mini" href="/fallas-linea/#procesos" style="--c:#F08C00"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span><b>Procesos de línea</b><small>DELO, hornos, recetas, fixturas</small></a>
-    <a class="mini" id="adm" href="/admin/" style="--c:#141416" hidden><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Panel admin</b><small>Aportaciones, actividad y usuarios</small></a>
+    <!-- columna 2: inventario (puntas e interposers) y MRB -->
+    <section class="col">
+      <h3 class="lb">Inventario</h3>
+      <div class="w"><h4>Puntas e interposers <a href="/inventario/">Abrir ›</a></h4><div id="wCont"><div class="vacio">Cargando…</div></div></div>
+      <h3 class="lb">MRB · scrap</h3>
+      <div class="w"><h4>Piezas tiradas <a href="/mrb/">Abrir ›</a></h4><div id="wMrb"><div class="vacio">Cargando…</div></div></div>
+      <div class="w"><h4>Tendencia de fallas <span style="font-weight:600;color:var(--ink3);font-size:12px">3 meses</span></h4><div id="wFallas"><div class="vacio">Cargando…</div></div></div>
+    </section>
+
+    <!-- columna 3: mantenimientos próximos y últimas aportaciones -->
+    <section class="col">
+      <h3 class="lb">Mantenimientos</h3>
+      <div class="w"><h4>Etiquetas próximas a vencer <a href="/mantenimiento/">Abrir ›</a></h4><div id="wMant"><div class="vacio">Cargando…</div></div></div>
+      <h3 class="lb">Gente</h3>
+      <div class="w"><h4>Últimas aportaciones <a href="/cuenta/">Mis aportaciones ›</a></h4><div id="wApo"><div class="vacio">Cargando…</div></div></div>
+    </section>
   </div>
 
   <div class="yo" id="yoBox">¿Ves algo que falte o no cuadre en una falla? Usa <b>＋ Aportar</b> ahí mismo.</div>
@@ -96,15 +151,103 @@ h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;
   </form>
 </main>
 <script type="module">
-import {yo, track} from '/shared/cuenta.js';
-yo().then(({yo:u})=>{
-  document.getElementById('hola').textContent = `Hola, ${u.nombre.split(' ')[0]}`;
-  if(u.nivel==='admin') document.getElementById('adm').hidden = false;
-}).catch(()=>{});
-document.getElementById('f').onsubmit = e => {
+import {yo, track, api} from '/shared/cuenta.js';
+import {EST} from '/shared/estaciones.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DIA = 864e5, AHORA = () => Date.now();
+const money = n => '$' + (+n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const NOM = Object.fromEntries(EST.map(([id, n]) => [id, n]));
+const TIPO_APO = {comentario:'Comentario', foto:'Foto', correccion:'Corrección', solucion:'Otra solución', duda:'Duda'};
+const COL_TURNO = {'420':'var(--t420)','421':'var(--t421)','422':'var(--t422)'};
+
+yo().then(({yo: u}) => {
+  $('hola').textContent = `Hola, ${u.nombre.split(' ')[0]}`;
+  if(u.nivel === 'admin') $('adm').hidden = false;
+}).catch(() => {});
+$('f').onsubmit = e => {
   e.preventDefault();
-  const q = document.getElementById('q').value.trim(); if(!q) return;
+  const q = $('q').value.trim(); if(!q) return;
   location.href = /^-?\d+$/.test(q) ? `/buscador-kasalis/#${encodeURIComponent(q)}` : `/buscador-kasalis/#s/${encodeURIComponent(q)}`;
 };
+
+/* ---------- puntas e interposers (contadores) ---------- */
+const PUNTAS = [['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moinsture'],['t20','Torx T20 · Final']];
+const INTER = [['elk','ELK'],['scorpion','Scorpion'],['moose','Moose'],['gecko','Gecko']];
+async function widgetCont(){
+  const r = await api('inv/estado');
+  const p = r.puntas || {}, i = r.interposers || {};
+  $('wCont').innerHTML = `<div class="sub" style="margin:0 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Puntas Gecko · buenas</div>
+    <div class="cnt">${PUNTAS.map(([k, n]) => `<div><span>${esc(n)}</span><b class="ok">${(p[k] || {}).b || 0}</b></div>`).join('')}</div>
+    <div class="sub" style="margin:10px 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Interposers · buenos / malos</div>
+    <div class="cnt">${INTER.map(([k, n]) => `<div><span>${esc(n)}</span><b><span class="ok" style="font-size:20px;display:inline;color:inherit">${(i[k] || {}).b || 0}</span> <span class="ko" style="font-size:14px;display:inline">/ ${(i[k] || {}).m || 0}</span></b></div>`).join('')}</div>`;
+}
+
+/* ---------- MRB: esta semana, 3 meses, tendencia de fallas ---------- */
+function miniBarras(datos){
+  const W = 300, H = 70, n = datos.length, tope = Math.max(1, ...datos.map(d => d.v)), bw = (W - 8) / n;
+  return `<svg class="mini-bars" viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="Piezas por semana">${datos.map((d, i) => {
+    const h = d.v / tope * (H - 6);
+    return `<rect x="${4 + i * bw + 2}" y="${H - h}" width="${bw - 4}" height="${Math.max(h, d.v ? 2 : 0)}" rx="2" fill="var(--mrb,#E5484D)" opacity="${i === n - 1 ? 1 : .55}"><title>${esc(d.k)}: ${d.v}</title></rect>`;
+  }).join('')}<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/></svg><div class="hint" style="margin:2px 0 0">Piezas por semana · 13 semanas (la de la derecha es esta semana)</div>`;
+}
+const semanaKey = t => { const d = new Date(t - 6 * 3600e3); const dn = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dn); return d.toISOString().slice(0, 10); };
+async function widgetMrb(){
+  const r = await api('mrb/registros?meses=3');
+  const lst = r.registros || [];
+  const ahora = AHORA();
+  const sem = lst.filter(x => ahora - x.t <= 7 * DIA), tri = lst;
+  const pz = a => a.reduce((s, x) => s + x.piezas.length, 0), din = a => a.reduce((s, x) => s + (+x.dinero || 0), 0);
+  // semanas (lunes) de las últimas 13
+  const lunes = semanaKey(ahora), semanas = [...Array(13)].map((_, i) => new Date(new Date(lunes + 'T00:00:00Z').getTime() - (12 - i) * 7 * DIA).toISOString().slice(0, 10));
+  const porSem = Object.fromEntries(semanas.map(s => [s, 0]));
+  lst.forEach(x => { const k = semanaKey(x.t); if(k in porSem) porSem[k] += x.piezas.length; });
+  const turnos = {'420':0,'421':0,'422':0}; sem.forEach(x => { turnos[x.turno] = (turnos[x.turno] || 0) + x.piezas.length; });
+  $('wMrb').innerHTML = `<div class="kp">
+      <div><span>Esta semana</span><b>${pz(sem)}</b><small>${money(din(sem))} en lente y adapter</small></div>
+      <div><span>Últimos 3 meses</span><b>${pz(tri)}</b><small>${money(din(tri))} · ${tri.length} registros</small></div></div>
+    <div class="leg" style="display:flex;gap:10px;font-size:11.5px;color:var(--ink2);margin-bottom:4px;flex-wrap:wrap">
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--t420)"></i> 420 ${turnos['420']}</span>
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--t421)"></i> 421 ${turnos['421']}</span>
+      <span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--t422)"></i> 422 ${turnos['422']}</span>
+      <span>esta semana</span></div>
+    ${miniBarras(semanas.map(s => ({k: s, v: porSem[s]})))}`;
+  // tendencia de fallas: 3 meses, con la comparación de los últimos 30 días contra los 30 anteriores
+  const cnt = a => { const c = {}; a.forEach(x => { c[x.falla] = (c[x.falla] || 0) + x.piezas.length; }); return c; };
+  const c3 = cnt(tri), ult = cnt(lst.filter(x => ahora - x.t <= 30 * DIA)), ant = cnt(lst.filter(x => ahora - x.t > 30 * DIA && ahora - x.t <= 60 * DIA));
+  const top = Object.entries(c3).sort((a, b) => b[1] - a[1]).slice(0, 6), tope = Math.max(1, ...top.map(x => x[1]));
+  $('wFallas').innerHTML = top.length ? `<div class="fl">${top.map(([f, n]) => {
+      const d = (ult[f] || 0) - (ant[f] || 0), flecha = d > 0 ? `<em class="ko">▲ ${d}</em>` : d < 0 ? `<em class="ok">▼ ${-d}</em>` : '<em style="color:var(--ink3)">=</em>';
+      return `<div class="r"><span title="${esc(f)}">${esc(f)}</span><div class="tr"><i style="width:${n / tope * 100}%"></i></div><b>${n}</b>${flecha}</div>`; }).join('')}</div>
+    <div class="hint" style="margin:6px 0 0">Flecha: últimos 30 días contra los 30 anteriores (rojo = subió).</div>` : '<div class="vacio">Sin scrap en los últimos 3 meses.</div>';
+}
+
+/* ---------- mantenimientos: etiquetas que vencen pronto ---------- */
+async function widgetMant(){
+  const r = await api('mant/estado');
+  const hoy = AHORA();
+  const con = (r.estaciones || []).filter(e => e.etiqueta).sort((a, b) => a.etiqueta - b.etiqueta);
+  const sinEt = (r.estaciones || []).length - con.length;
+  $('wMant').innerHTML = con.length ? `<div class="mt">${con.slice(0, 8).map(e => {
+      const dias = Math.ceil((e.etiqueta - hoy) / DIA), c = dias <= 7 ? '#E5484D' : dias <= 14 ? '#E0A32E' : '#22A06B';
+      const fecha = new Date(e.etiqueta - 6 * 3600e3).toLocaleDateString('es-MX', {day:'numeric', month:'short', timeZone:'UTC'});
+      return `<a href="/mantenimiento/" style="--c:${c}"><i></i><span>${esc(NOM[e.id] || e.id)}</span><small>${dias < 0 ? 'vencida' : dias === 0 ? 'hoy' : 'vence ' + fecha}</small></a>`; }).join('')}</div>
+    ${sinEt ? `<div class="hint" style="margin:6px 0 0">${sinEt} estaciones sin etiqueta todavía.</div>` : ''}` : '<div class="vacio">Ninguna estación tiene etiqueta todavía.</div>';
+}
+
+/* ---------- últimas aportaciones: quién y qué ---------- */
+async function widgetApo(){
+  const r = await api('aportaciones');
+  const lst = (r.aportaciones || []).slice(0, 8);
+  $('wApo').innerHTML = lst.length ? `<div class="ap">${lst.map(a => `<div><b>${esc(a.nombre || 'Alguien')}</b><em class="${a.estado === 'aprobada' ? 'ok' : ''}">${esc(TIPO_APO[a.tipo] || a.tipo || 'Aporte')}</em>
+      <span>${esc(a.titulo || a.fallaId || a.ref || '')}</span>
+      ${a.texto ? `<span style="color:var(--ink);margin-top:2px">${esc(String(a.texto).slice(0, 140))}${String(a.texto).length > 140 ? '…' : ''}</span>` : ''}</div>`).join('')}</div>`
+    : '<div class="vacio">Todavía no hay aportaciones. Usa ＋ Aportar en cualquier falla.</div>';
+}
+
+/* cada bloque carga por su lado: si uno falla, los demás siguen */
+[['wCont', widgetCont], ['wMrb', widgetMrb], ['wMant', widgetMant], ['wApo', widgetApo]].forEach(([id, fn]) => {
+  fn().catch(e => { $(id).innerHTML = `<div class="vacio">No se pudo cargar: ${esc(e.message)}</div>`; });
+});
 track('vista', {ruta:'inicio', titulo:'Inicio'});
 </script></body></html>

@@ -93,3 +93,13 @@ Kasalis `#FF7F66` · Gecko `#8B5CF6` · Moose `#F08C00` · Scorpion `#2F6BFF` ·
 
 ## Contadores de puntas e interposers (en `/inventario/`)
 - Arriba de la búsqueda, dos tarjetas de buenos / malos: **Puntas Gecko** (Torx T5 Bot/Led, T8 Led, T9 Moinsture, T20 Final; solo se cuentan **buenas**, sin malas; un solo icono de la punta, sin cuadro de fondo) y **Interposers** (ELK, Scorpion, Moose, Gecko). Blobs `inventario` → `puntas` y `interposers` = `{tipo: {b, m}}`. Endpoint `POST /api/inv/contador` con `grupo`, `tipo`, `delta`/`campo` o `mover: "b2m"`; técnico o más; cada cambio queda en el historial (tipo `contador`). Iconos en `public/inventario/img/` con fondo transparente (Moose y Scorpion usan el mismo); sin cuadro de fondo.
+
+## Rediseño corporativo, modo Test y Inicio (dic-2026)
+- **Modo de diseño** (Cuenta → "Modo de diseño"): `Normal` (look actual, barra flotante de vidrio) o `Test` (barra superior azul Jabil `#00529B`, títulos y botones de arriba dentro de la barra, buscadores fuera, radios más chicos). Se guarda en `localStorage` `jd_modo` y lo aplica `shared/theme.js` (clase `modo-test`). `shared/app.js` arma la barra (`barraTest`) y mueve lo marcado con `data-bar`. La marca es texto "JABIL" provisional: falta el logo blanco limpio (el PNG de origen trae tablero de cuadros integrado).
+- **Escritorio:** `shared/ui.css` tiene un bloque compacto para ≥900 px (texto 13 px, tarjetas más chicas).
+- **Inicio** (`public/index.html`): 3 columnas en ≥1000 px: apps + líneas + consulta (izq.), Inventario (puntas, interposers), MRB (3 meses y semana), tendencia de fallas (centro); Mantenimientos (etiquetas por vencer) y últimas aportaciones (der.). Cada widget carga por su cuenta y muestra error si falla.
+- **Mantenimientos:** la lista de estaciones vive en `public/shared/estaciones.js` (la importan Inicio y `mantenimiento/app.js`).
+- **Inventario:** configuración solo para **ingeniero o más** (sin contraseña de admin), como vista (botón ⚙ arriba junto al de tema). Búsqueda por foto a un lado del escáner.
+- **MRB:** tablero de una sola pantalla (KPIs, pareto, tendencias, mapa de targets, dinero, Excel, Actualizar); "＋ Agregar scrap" abre el formulario en hoja; "¿Cómo funciona?" solo al pulsar el botón. Líneas: Moose, Scorpion, ELK, Gecko, Infurrow, Badger. Cantidad por tipo de pieza y escaneo una por una; Enter pasa al siguiente campo.
+- Service worker: `CACHE = 'jdf-v18'`.
+- Vista previa sin deploy: harness local en la carpeta de trabajo de Claude (sirve `public/` desde disco y simula `/api`); no requiere netlify dev.

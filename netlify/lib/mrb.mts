@@ -3,7 +3,7 @@
      r/<YYYY-MM>/<t36>-<r>  → registro { key, t, fecha, dia, turno, num, nombre, linea, modelo, falla, enfoque, foco, target,
                                etiqueta, piezas:[{tipo, serie}], dinero, papeleta }
    Flujo del registro:
-     línea (Moose, Scorpion, ELK, Gecko, Otro) → si Scorpion: modelo 76 / 95 / 131 / 133.4
+     línea (Moose, Scorpion, ELK, Gecko, Infurrow, Badger) → si Scorpion: modelo 76 / 95 / 131 / 133.4
      → falla (SFR, 131/161/162, Lente rayado, Sensor comunicación, DELO curado, Midpointing, Blemish, Otro)
      → si SFR: Scorpion = enfoque NF (solo Mid Value) o FF / IF (TL, TR, BL, BR, CE);
                Moose = foco RGB o NRG → BF → target (TL, TR, BL, BR, CE)
@@ -25,7 +25,7 @@ const local = (t: number) => new Date(t - OFFSET);
 
 export const TIPOS_PIEZA = ["Lente", "Lens adapter", "Sensor", "Housing", "Serializer", "Otro"];
 export const PRECIO: Record<string, number> = { Lente: 8.7, "Lens adapter": 1.3 };   // $ por pieza tirada (tabla de Diego)
-export const LINEAS = ["Moose", "Scorpion", "ELK", "Gecko", "Otro"];
+export const LINEAS = ["Moose", "Scorpion", "ELK", "Gecko", "Infurrow", "Badger"];
 export const SUBMODELOS: Record<string, string[]> = { Scorpion: ["76", "95", "131", "133.4"] };
 export const FALLAS = ["SFR", "131/161/162", "Lente rayado", "Sensor comunicación", "DELO curado", "Midpointing", "Blemish", "Otro"];
 export const TARGETS = ["TL", "TR", "BL", "BR", "CE"];
@@ -44,7 +44,7 @@ const mesDe = (t: number) => local(t).toISOString().slice(0, 7);
 /* validación del flujo y etiqueta: "Scorpion - 95 - SFR - NF - Mid Value", "Scorpion - 95 - SFR - FF - TR", "Moose - RGB - BF - BR" */
 export function validar(d: any): { ok: true; v: any } | { ok: false; error: string } {
   const linea = txt(d.linea, 20), falla = txt(d.falla, 40);
-  if (!LINEAS.includes(linea)) return { ok: false, error: "Elige la línea (Moose, Scorpion, ELK, Gecko u Otro)." };
+  if (!LINEAS.includes(linea)) return { ok: false, error: "Elige la línea (Moose, Scorpion, ELK, Gecko, Infurrow o Badger)." };
   if (!FALLAS.includes(falla)) return { ok: false, error: "Elige la falla." };
   if (falla === "Midpointing") return { ok: false, error: "La falla de Midpoint es por mal centrado, no por Active Alignment." };
   const sub = txt(d.modelo, 10);

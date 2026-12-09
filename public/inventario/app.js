@@ -102,7 +102,8 @@ function filtrar(lst){
 }
 const chipsLinea = () => `<div class="chips">${['', ...S.config.lineas].map(l=>`<button data-linea="${esc(l)}" class="${F.linea===l?'on':''}" style="--c:${COL_LINEA[norm(l)]||'#5E6B78'}">${l?'<i></i>':''}${esc(l||'Todo')}</button>`).join('')}</div>`;
 const ESC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
-const caja = (id, ph) => `<div class="q">${'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'}<input id="${id}" placeholder="${ph}" value="${esc(id==='qq'?F.q:'')}" autocomplete="off"><button class="scan" data-a="scan" data-para="${id}" aria-label="Escanear código">${ESC_IC}</button></div>`;
+const FOTO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const caja = (id, ph) => `<div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="${id}" placeholder="${ph}" value="${esc(id==='qq'?F.q:'')}" autocomplete="off"><span class="qbtns"><button class="scan" data-a="scan" data-para="${id}" aria-label="Escanear código" title="Escanear código">${ESC_IC}</button><button class="scan" data-a="fotobusq" aria-label="Buscar por foto" title="Buscar por foto">${FOTO_IC}</button></span></div>`;
 
 /* ---------- contadores de buenos / malos: puntas Gecko e interposers ---------- */
 const CONT = {
@@ -151,21 +152,27 @@ function vInicio(){
   const piezas = S.items.reduce((a, it) => a + (+it.cant || 0), 0);
   const puntasB = Object.values(S.puntas || {}).reduce((a, v) => a + (+v.b || 0), 0);
   const kpi = [['Materiales', S.items.length, ''], ['Piezas en stock', piezas, ''], ['Con poco stock', bajos.length, bajos.length ? 'mal' : ''], ['Puntas buenas', puntasB, '']];
+  /* tablero: a la izquierda buscar + material (la lista usa todo el alto); a la derecha acciones, contadores y movimientos.
+     En celular todo va en una sola columna en este orden: buscar y acciones, contadores, material, movimientos. */
   return `<div class="dash">
     <div class="d-kpi">${kpi.map(([n, v, c]) => `<div class="kpi ${c}"><span>${n}</span><b>${v}</b></div>`).join('')}</div>
+    <div class="d-izq">
+      <div class="card d-acc">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
+        <div class="acc">${S.permisos.editar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
+          <button class="re" data-a="retiro"><i>−</i><b>Retirar</b><small>Sacar piezas</small></button>
+          <button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button></div>
+        <button class="undo" data-a="deshacer">↩ Deshacer mi último retiro</button></div>
+      <div class="d-lista">
+        ${bajos.length?`<div class="card" style="border-color:rgba(229,72,77,.4)"><b style="color:#C2292E">⚠ ${bajos.length} con poco stock</b><div class="lst" style="margin-top:8px">${bajos.slice(0,5).map(itemHTML).join('')}</div></div>`:''}
+        <div class="lbrow"><h3 class="lb">Material (${lst.length})</h3><button class="btn sm" data-a="csv">⤓ Excel (CSV)</button></div>
+        ${chipsLinea()}<div class="lst">${lst.slice(0,80).map(itemHTML).join('') || vacio()}</div>
+        ${lst.length>80?`<div style="margin-top:10px"><button class="btn" data-v="buscar">Ver los ${lst.length} en Búsqueda ›</button></div>`:''}
+      </div>
+    </div>
     <div class="d-side">${contHTML('puntas')}${contHTML('interposers')}
-      <div class="card d-mov"><b style="font-size:16px">Últimos movimientos</b>${S.ultimos.length ? S.ultimos.slice(0,6).map(movHTML).join('') : '<div class="empty">Sin movimientos todavía.</div>'}
+      <div class="card d-mov"><b style="font-size:15px">Últimos movimientos</b>${S.ultimos.length ? S.ultimos.slice(0,6).map(movHTML).join('') : '<div class="empty">Sin movimientos todavía.</div>'}
         <div style="margin-top:8px"><button class="btn" data-v="historial">Ver historial completo ›</button></div></div></div>
-    <div class="d-acc card">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
-      <div class="acc">${S.permisos.editar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
-        <button class="re" data-a="retiro"><i>−</i><b>Retirar</b><small>Sacar piezas</small></button>
-        <button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button></div>
-      <button class="undo" data-a="deshacer">↩ Deshacer mi último retiro</button></div>
-    <div class="d-lista">
-      ${bajos.length?`<div class="card" style="border-color:rgba(229,72,77,.4)"><b style="color:#C2292E">⚠ ${bajos.length} con poco stock</b><div class="lst" style="margin-top:8px">${bajos.slice(0,5).map(itemHTML).join('')}</div></div>`:''}
-      <h3 class="lb">Material (${lst.length})</h3>${chipsLinea()}<div class="lst">${lst.slice(0,60).map(itemHTML).join('') || vacio()}</div>
-      ${lst.length>60?`<div style="margin-top:10px"><button class="btn" data-v="buscar">Ver los ${lst.length} en Búsqueda ›</button></div>`:''}
-    </div></div>`;
+  </div>`;
 }
 
 const vacio = () => `<div class="empty">${S.items.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay material. ' + (S.permisos.editar ? 'Toca <b>Agregar</b> para empezar.' : '')}</div>`;
@@ -176,7 +183,7 @@ function vBuscar(){
   return `${modos}<div style="margin-bottom:10px">${caja('qq', 'Buscar…')}</div>
     <div class="filt">${sel('linea', S.config.lineas, 'Línea')}${sel('cat', S.config.categorias, 'Categoría')}${sel('gaveta', S.config.gavetas, 'Gaveta')}</div>
     <div class="row2" style="margin-bottom:10px"><b style="flex:1">${lst.length} materiales · ${lst.reduce((a,b)=>a+b.cant,0)} piezas</b>
-      <button class="btn" data-a="csv">⤓ Exportar CSV</button>${S.permisos.editar?`<button class="btn" data-a="lote">${lote?'Cancelar selección':'Editar en lote'}</button>`:''}</div>
+      <button class="btn" data-a="csv">⤓ Excel (CSV)</button>${S.permisos.editar?`<button class="btn" data-a="lote">${lote?'Cancelar selección':'Editar en lote'}</button>`:''}</div>
     ${lote?`<div class="card row2" style="background:color-mix(in srgb,var(--inv) 8%,var(--surface))"><b style="flex:1">${lote.size} seleccionados · toca para marcar</b><button class="btn" data-a="lote-todo">Marcar todos</button><button class="btn dk" data-a="lote-ok" ${lote.size?'':'disabled'}>Cambiar…</button></div>`:''}
     <div class="lst">${lst.map(itemHTML).join('') || vacio()}</div>`;
 }
@@ -198,16 +205,14 @@ async function vHistorial(){
 }
 function vConfig(){
   const c = S.config;
-  if(!S.permisos.admin) return `<div class="card" style="max-width:420px"><b style="font-size:16px">Confirma tu contraseña de admin</b><div class="faint" style="font-size:13.5px;margin:6px 0 12px">Para cambiar la configuración o eliminar material.</div>
-    <input id="admPin" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;height:50px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:16px;padding:0 12px">
-    <div class="err" id="admErr" style="color:#C2292E;font-size:14px;margin-top:8px"></div><button class="btn dk" data-a="adm-ok" style="margin-top:10px;width:100%;height:48px">Entrar como admin</button></div>`;
+  if(!S.permisos.config) return `<div class="card" style="max-width:520px"><b style="font-size:16px">Configuración</b><div class="faint" style="font-size:13.5px;margin:6px 0 0">Solo ingeniero o admin puede cambiar gavetas, categorías y líneas.</div></div>`;
   return `<div class="cfg"><div class="card"><b style="font-size:16px">Gavetas y lugares</b><div class="faint" style="font-size:13px;margin:4px 0 10px">El dibujo es solo para reconocerla: de piso (2 puertas), reja con cajas o máquina.</div>
       <div id="cGav">${c.gavetas.map(gavFila).join('')}</div><button class="btn" data-a="c-gav">＋ Agregar gaveta</button>
       <div class="gav" style="margin-top:12px">${c.gavetas.map(g=>`<button type="button" disabled>${gavSVG(g,{alto:90})}${esc(g.n)}</button>`).join('')}</div></div>
     <div class="card"><b style="font-size:16px">Categorías</b> <span class="faint" style="font-size:13px">(una por renglón)</span><textarea id="cCat">${esc(c.categorias.join('\n'))}</textarea></div>
     <div class="card"><b style="font-size:16px">Líneas</b> <span class="faint" style="font-size:13px">(una por renglón)</span><textarea id="cLin" style="min-height:110px">${esc(c.lineas.join('\n'))}</textarea></div>
-    <div class="card row2"><button class="btn dk" data-a="c-ok">Guardar configuración</button><a class="btn" href="/admin/#usuarios" style="text-decoration:none">👥 Usuarios y niveles ›</a>
-      <span class="faint" style="font-size:12.5px">Retirar: cualquiera · Agregar / editar: técnico o más · Eliminar y configuración: admin</span></div></div>`;
+    <div class="card row2"><button class="btn dk" data-a="c-ok">Guardar configuración</button>${S.permisos.admin?'<a class="btn" href="/admin/#usuarios" style="text-decoration:none">👥 Usuarios y niveles ›</a>':''}
+      <span class="faint" style="font-size:12.5px">Retirar: cualquiera · Agregar / editar: técnico o más · Configuración: ingeniero o más · Eliminar: admin</span></div></div>`;
 }
 const gavFila = g => `<div class="gl" data-gid="${esc(g.id)}"><input value="${esc(g.n)}" data-k="n" placeholder="Nombre"><select data-k="tipo">${Object.entries(TIPO_GAV).map(([k,t])=>`<option value="${k}" ${g.tipo===k?'selected':''}>${t}</option>`).join('')}</select><button class="xdel" data-del-fila>✕</button></div>`;
 
@@ -217,7 +222,7 @@ async function pintar(){
     $('out').innerHTML = vista==='inicio' ? vInicio() : vista==='buscar' ? vBuscar() : vista==='historial' ? await vHistorial() : vConfig();
   }catch(e){ $('out').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-async function cargar(){ const r = await api('estado'); S = r; $('segCfg').hidden = !S.permisos.nivelAdmin; }
+async function cargar(){ const r = await api('estado'); S = r; $('btnCfg').hidden = !S.permisos.config; }
 
 /* ---------- hojas (formularios) ---------- */
 function hoja(html, onClick){
@@ -353,6 +358,7 @@ document.addEventListener('change', e => {
   const f = e.target.closest('[data-f]'); if(f){ F[f.dataset.f] = f.value; pintar(); }
   const m = e.target.closest('[data-mf]'); if(m){ MF[m.dataset.mf] = m.value; pintar(); }
 });
+$('btnCfg').onclick = () => { vista = 'config'; lote = null; pintar(); track('vista', {ruta:'inventario/config', titulo:'Inventario · Configuración'}); };
 $('seg').onclick = e => { const b = e.target.closest('[data-v]'); if(b){ vista = b.dataset.v; lote = null; pintar(); track('vista', {ruta:'inventario/'+vista, titulo:'Inventario · '+b.textContent.trim()}); } };
 $('out').addEventListener('click', async e => {
   const v = e.target.closest('[data-v]'); if(v){ vista = v.dataset.v; return pintar(); }
@@ -364,6 +370,7 @@ $('out').addEventListener('click', async e => {
   if(it){ if(lote){ lote.has(it.dataset.it) ? lote.delete(it.dataset.it) : lote.add(it.dataset.it); return pintar(); } return verItem(it.dataset.it); }
   const a = e.target.closest('[data-a]'); if(!a) return;
   const k = a.dataset.a;
+  if(k==='fotobusq'){ vista = 'buscar'; modoBusq = 'foto'; gavFoto = ''; lote = null; return pintar(); }
   if(k==='alta') formItem();
   if(k==='retiro') elegir('¿Qué vas a retirar?', x => formCant(x, 'retiro'));
   if(k==='entrada') elegir('¿A qué le das entrada?', x => formCant(x, 'entrada'));

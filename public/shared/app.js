@@ -35,10 +35,36 @@
     if(fijo) return fijo;
     if(p.indexOf('/buscador-kasalis')===0) return 'kasalis';
     if(p.indexOf('/mrb')===0) return 'mrb';
+    if(p.indexOf('/fallas-linea')===0) return 'linea';
+    if(p.indexOf('/inventario')===0) return 'inventario';
+    if(p.indexOf('/mantenimiento')===0) return 'mant';
     if(p.indexOf('/cuenta')===0 || p.indexOf('/admin')===0) return 'cuenta';
     return 'inicio';
   }
+  /* modo Test: barra superior azul Jabil con el logo a la izquierda, secciones al centro y, a la derecha,
+     lo que la página marque con data-bar (modo oscuro, configuración…). Reemplaza la barra de abajo. */
+  var TABS = [
+    ['inicio','Inicio','/'], ['kasalis','Kasalis','/buscador-kasalis/'], ['linea','Fallas de línea','/fallas-linea/'],
+    ['inventario','Inventario','/inventario/'], ['mrb','MRB','/mrb/'], ['mant','Mantenimientos','/mantenimiento/'], ['cuenta','Cuenta','/cuenta/']
+  ];
+  function barraTest(){
+    var on = activo(), bar = document.createElement('header'); bar.className = 'jbar';
+    var tit = (document.title || '').split(' · ')[0];
+    bar.innerHTML = '<a class="jlogo" href="/" aria-label="Inicio">JABIL</a>'+
+      '<span class="jtit">'+tit+'</span><nav class="jnav" aria-label="Secciones">'+
+      TABS.map(function(t){ var k = t[0]===on; return '<a href="'+t[2]+'"'+(k?' class="on" aria-current="page"':'')+'>'+t[1]+'</a>'; }).join('')+
+      '</nav><div class="jact"></div>';
+    document.body.insertBefore(bar, document.body.firstChild);
+    // lo que la página marca con data-bar se mueve a la barra (botones de arriba)
+    document.querySelectorAll('[data-bar]').forEach(function(el){ bar.querySelector('.jact').appendChild(el); });
+    // si la página no tiene botón de modo oscuro, la barra pone uno
+    if(!bar.querySelector('[data-theme-toggle]')){
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'round'; b.setAttribute('data-theme-toggle', '');
+      bar.querySelector('.jact').appendChild(b); if(window.JDTheme) window.JDTheme.paint();
+    }
+  }
   function montar(){
+    if(document.documentElement.classList.contains('modo-test')){ barraTest(); return; }
     if(document.body.hasAttribute('data-nonav') || document.querySelector('.gnav')) return;
     var on = activo(), nav = document.createElement('nav');
     nav.className = 'gnav'; nav.setAttribute('aria-label','Secciones');

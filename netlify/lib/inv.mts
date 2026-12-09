@@ -4,7 +4,7 @@
      config   → { categorias, lineas, gavetas }   (gaveta = {id, n, tipo: piso | reja | maquina}; dibujo fijo, sin niveles)
      interposers / puntas → { <tipo>: {b, m} }  (b = buenos, m = malos; contadores que se suman o restan)
      m/<YYYY-MM>/<t36>-<r>  → movimiento (alta, entrada, retiro, edicion, baja, deshacer)
-   Permisos: ver y retirar = cualquiera con cuenta · agregar / entrada / editar = técnico o más · eliminar y configuración = admin. */
+   Permisos: ver y retirar = cualquiera con cuenta · agregar / entrada / editar = técnico o más · configuración = ingeniero o más · eliminar = admin. */
 import { getStore } from "@netlify/blobs";
 import { rango, type Sesion } from "./auth.mts";
 
@@ -102,12 +102,12 @@ const CAMPOS: (keyof Item)[] = ["pn", "desc", "cant", "min", "cat", "lineas", "m
 
 export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolean): Promise<Response> {
   const [a] = ruta; const M = req.method;
-  const puede = (n: "operador" | "tecnico") => admin || rango(s.nivel) >= rango(n);
+  const puede = (n: "operador" | "tecnico" | "ingeniero") => admin || rango(s.nivel) >= rango(n);
   const body = async () => { try { return await req.json(); } catch { return {}; } };
   try {
     if (a === "estado" && M === "GET") {
       const [{ doc }, config, ultimos, ip, pu] = await Promise.all([leerDoc(), getConfig(), movs({ meses: 2, limite: 15 }), st().get("interposers", { type: "json" }), st().get("puntas", { type: "json" })]);
-      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, permisos: { editar: puede("tecnico"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
+      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, permisos: { editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
     }
     if (a === "movs" && M === "GET") {
       const u = new URL(req.url);
@@ -115,7 +115,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
     }
     if (a === "config") {
       if (M === "GET") return json({ config: await getConfig() });
-      if (!admin) return err("Solo el administrador.", 403);
+      if (!puede("ingeniero")) return err("La configuración la cambia un ingeniero o admin.", 403);
       const d = await body(), c = d.config || {};
       const cfg = {
         categorias: (c.categorias || []).map((x: unknown) => txt(x, 60)).filter(Boolean),

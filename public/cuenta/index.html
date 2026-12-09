@@ -32,11 +32,32 @@ h3.lb{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;
 .grp .faint{font-size:18px}
 textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:10px;font:inherit;background:var(--bg);color:inherit;resize:vertical}
 .standalone .hide-app{display:none}
+.seg2{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--surface2)}
+.seg2 button{flex:1;height:40px;border:0;border-radius:11px;background:none;color:var(--ink2);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.seg2 button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 6px rgba(0,0,0,.08)}
 ol{margin:6px 0 0;padding-left:20px}
 </style></head><body>
 <main>
-  <div class="top"><h1>Cuenta</h1><button class="round" data-theme-toggle></button></div>
+  <div class="top"><h1>Cuenta</h1><button class="round" data-theme-toggle data-bar></button></div>
   <div id="cuentaBox" class="install">Cargando tu cuenta…</div>
+
+  <h3 class="lb">Modo de diseño</h3>
+  <div class="install" id="modoBox">
+    <div class="seg2" role="group" aria-label="Modo de diseño">
+      <button type="button" data-modo="normal">Normal</button>
+      <button type="button" data-modo="test">Test · corporativo</button>
+    </div>
+    <div class="faint" style="font-size:13px;margin-top:8px">Normal es el diseño de siempre. Test muestra el diseño corporativo en todas las apps: barra azul Jabil arriba, con el logo a la izquierda y bordes más chicos. Solo cambia la vista en este celular o compu.</div>
+  </div>
+  <script>
+  (function(){
+    var box = document.getElementById('modoBox'), b = box.querySelectorAll('[data-modo]');
+    function actual(){ try{ return localStorage.getItem('jd_modo') === 'test' ? 'test' : 'normal'; }catch(e){ return 'normal'; } }
+    function pinta(){ var m = actual(); b.forEach(function(x){ x.classList.toggle('on', x.dataset.modo === m); }); }
+    b.forEach(function(x){ x.addEventListener('click', function(){ try{ localStorage.setItem('jd_modo', x.dataset.modo); }catch(e){} location.reload(); }); });
+    pinta();
+  })();
+  </script>
 
   <h3 class="lb">Mis aportaciones</h3>
   <div id="misAp" class="ap-lst"></div>
