@@ -102,6 +102,14 @@ export async function mant(req: Request, ruta: string[], s: Sesion, admin: boole
       await historial(id, "etiqueta", { fecha: String(b.fecha) }, s);
       return json({ ok: true, etiqueta: t });
     }
+    if (a === "nota" && M === "POST") {   // notas y fotos al final del mantenimiento (cualquiera con cuenta)
+      const b = await body();
+      const txt = String(b.txt || "").trim().slice(0, 1000);
+      const foto = /^[\w-]{4,80}$/.test(String(b.foto || "")) ? String(b.foto) : "";
+      if (!txt && !foto) return err("Escribe una nota o agrega una foto.");
+      await historial(id, "nota", { txt, foto }, s);
+      return json({ ok: true });
+    }
     return err("Ruta no encontrada.", 404);
   } catch (e: any) { return err(e?.message || "Error"); }
 }

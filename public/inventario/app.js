@@ -125,24 +125,41 @@ function formCont(g, t){
   const estado = g === 'puntas'
     ? `<div class="ipestado"><div class="ok"><b>${v0.b}</b><span>buenas en stock</span></div></div>`
     : `<div class="ipestado"><div class="ok"><b>${v0.b}</b><span>buenos</span></div><div class="rep"><b>${v0.r}</b><span>en reparación</span></div><div class="ko"><b>${v0.m}</b><span>malos</span></div></div>`;
-  const acciones = g === 'puntas'
-    ? '<button type="button" class="btn" data-acc="surtir">＋ Surtir: llegaron nuevas</button><button type="button" class="btn" data-acc="romper">Retirar: se rompió</button>'
-    : '<button type="button" class="btn" data-acc="usar">Usar: sale de buenos</button><button type="button" class="btn" data-acc="danado">Se dañó: bueno → malo</button><button type="button" class="btn" data-acc="rep">Mandar a reparación</button><button type="button" class="btn" data-acc="volvio">Regresó de reparación</button>';
-  const EV = {surtir:['Surtido',{campo:'b',sg:1}], romper:['Se rompió',{campo:'b',sg:-1}], usar:['Usada',{campo:'b',sg:-1}], danado:['Se dañó',{mover:'b2m'}], rep:['Enviada a reparación',{mover:'b2r'}], volvio:['Regresó de reparación',{mover:'r2b'}]};
-  const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? 'Surte o retira puntas' : 'Cuenta lo que hay físicamente'}</div></div></div>
+  // cada acción: etiqueta, color, movimiento (pregunta cuántas al tocarla)
+  const ACC = g === 'puntas'
+    ? {agregar:{t:'Agregar puntas', sub:'Llegaron nuevas', c:'ok', mov:{campo:'b', sg:1}, nota:'Surtido'},
+       retirar:{t:'Retirar punta', sub:'Se rompió', c:'ko', mov:{campo:'b', sg:-1}, nota:'Se rompió'}}
+    : {usar:{t:'Usar interposer', sub:'Sale de buenos', c:'neu', mov:{campo:'b', sg:-1}, nota:'Usado'},
+       danado:{t:'Interposer dañado', sub:'Pasa de bueno a malo', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
+       rep:{t:'Mandar a reparar', sub:'Pasa de buenos a reparación', c:'warn', mov:{mover:'b2r'}, nota:'Enviado a reparar'},
+       volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'}};
+  const botones = Object.entries(ACC).map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
+  const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? 'Agrega o retira puntas' : 'Cuenta lo que hay físicamente'}</div></div></div>
     <div class="ipestado">${estado.replace(/^<div class="ipestado">/, '').replace(/<\/div>$/, '')}</div>
-    ${puedo ? '<label>Cantidad</label><input id="ipq" type="number" min="1" inputmode="numeric" value="1">' : ''}
-    ${puedo ? `<div class="acc-grid">${acciones}</div>` : ''}
-    <label>Nota (opcional)</label><input id="ipn" placeholder="Ej. llegaron de Nordson, se dañó en Kasalis Moose…">
-    <div class="err" id="fe"></div><div class="acts"><button data-x>Cerrar</button></div>
-    ${puedo ? '' : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}`, async (e, el) => {
-    const b = e.target.closest('[data-acc]'); if(!b) return;
-    const [lab, mov] = EV[b.dataset.acc];
-    const q = Math.max(1, Math.round(+el.querySelector('#ipq').value || 1)), nota = [lab, el.querySelector('#ipn').value.trim()].filter(Boolean).join(' · ');
-    const body = mov.mover ? {grupo:C.k, tipo:t, mover:mov.mover, cant:q, nota} : {grupo:C.k, tipo:t, campo:mov.campo, delta: mov.sg * q, nota};
-    b.disabled = true;
-    try{ const r = await api('contador', {method:'POST', body: JSON.stringify(body)}); S[C.k] = r.valores; el.remove(); toast(`${tip[1]}: ${lab.toLowerCase()} (${q})`); pintar(); }
-    catch(err){ el.querySelector('#fe').textContent = err.message; b.disabled = false; }
+    ${puedo ? `<div class="acc-grid" id="ipacc">${botones}</div><div id="ipconf"></div>` : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}
+    <div class="err" id="fe"></div><div class="acts"><button data-x>Cerrar</button></div>`, async (e, el) => {
+    const pick = e.target.closest('[data-acc]');
+    if(pick){
+      const a = ACC[pick.dataset.acc];
+      el.querySelectorAll('[data-acc]').forEach(x => x.classList.toggle('on', x === pick));
+      el.querySelector('#ipconf').innerHTML = `<div class="ipconf"><label>¿Cuántas? <b>${esc(a.t)}</b></label>
+        <div class="qchips">${[1,2,3,4,5].map(n => `<button type="button" data-q="${n}">${n}</button>`).join('')}</div>
+        <input id="ipq" type="number" min="1" inputmode="numeric" value="1">
+        <input id="ipn" placeholder="Nota (opcional)">
+        <div class="acts"><button data-cancel>Cancelar</button><button class="btn" data-ok="${pick.dataset.acc}">Confirmar</button></div></div>`;
+      el.querySelector('#ipq').focus();
+      return;
+    }
+    if(e.target.closest('[data-q]')){ el.querySelector('#ipq').value = e.target.closest('[data-q]').dataset.q; return; }
+    if(e.target.closest('[data-cancel]')){ el.querySelector('#ipconf').innerHTML = ''; el.querySelectorAll('[data-acc]').forEach(x => x.classList.remove('on')); return; }
+    const ok = e.target.closest('[data-ok]'); if(!ok) return;
+    const a = ACC[ok.dataset.ok];
+    const q = Math.max(1, Math.round(+el.querySelector('#ipq').value || 1)), extra = el.querySelector('#ipn').value.trim();
+    const nota = [a.nota, extra].filter(Boolean).join(' · ');
+    const body = a.mov.mover ? {grupo:C.k, tipo:t, mover:a.mov.mover, cant:q, nota} : {grupo:C.k, tipo:t, campo:a.mov.campo, delta: a.mov.sg * q, nota};
+    ok.disabled = true;
+    try{ const r = await api('contador', {method:'POST', body: JSON.stringify(body)}); S[C.k] = r.valores; el.remove(); toast(`${tip[1]}: ${a.t.toLowerCase()} (${q})`); pintar(); }
+    catch(err){ el.querySelector('#fe').textContent = err.message; ok.disabled = false; }
   });
 }
 

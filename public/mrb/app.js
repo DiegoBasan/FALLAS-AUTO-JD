@@ -231,9 +231,15 @@ function semanal(lst){
   return {barras: s + `<div class="leg" style="margin-top:4px"><span><i style="background:#ED6D4A"></i>Scorpion SFR</span><span><i style="background:#2F5D8C"></i>Moose SFR</span><span><i style="background:#C9CDD3"></i>Otras</span></div>`, dinero};
 }
 /* día y turno: barras apiladas, un solo eje */
-function tendenciaDias(lst){
-  const hoy = new Date(Date.now() - 6 * 3600e3); hoy.setUTCHours(0, 0, 0, 0);
-  const n = typeof PER === 'number' ? (PER ? Math.min(PER, 90) : 60) : 7, dias = [...Array(n)].map((_, i) => new Date(hoy.getTime() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+/* gráfica por día: muestra una semana (lunes a domingo) y se mueve con ‹ › */
+let SEMSEL = null;   // lunes (YYYY-MM-DD) de la semana que se ve
+const sumaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const lunesDe = d => sumaDias(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
+const semSel = () => SEMSEL || (SEMSEL = lunesDe(new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10)));
+function tendenciaDias(){
+  semSel();
+  const n = 7, dias = [...Array(n)].map((_, i) => sumaDias(SEMSEL, i));
+  const lst = REG.filter(r => enLinea(r) && (VISTA === 'scrap' || r.falla === 'SFR'));
   const T = ['420', '421', '422'], val = {}; dias.forEach(d => val[d] = Object.fromEntries(T.map(t => [t, 0])));
   lst.forEach(r => { if(val[r.dia]) val[r.dia][r.turno] = (val[r.dia][r.turno] || 0) + r.piezas.length; });
   const tot = d => T.reduce((a, t) => a + val[d][t], 0), max = Math.max(1, ...dias.map(tot));
@@ -258,8 +264,7 @@ function tendenciaDias(lst){
 /* ---------- pintado del tablero ---------- */
 const etPer = () => typeof PER === 'string' ? PER + ' (semana)' : PER ? 'últimos ' + PER + ' días' : 'todo';
 function pintarPeriodos(){
-  const sems = [...new Set(REG.map(r => SEM(r.dia)))].sort().reverse().slice(0, 8);
-  const chips = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']].concat(sems.map(w => [w, w]));
+  const chips = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']];
   $('per').innerHTML = chips.map(([d, t]) => `<button type="button" data-per="${d}" class="${String(PER) === String(d) ? 'on' : ''}">${t}</button>`).join('');
   pintarPeriodosOld();
 }
@@ -298,8 +303,10 @@ function pintarTablero(){
     return;
   }
   const sem = semanal(lst);
-  $('cTend').innerHTML = `<h3>Piezas por día y turno</h3><div class="sub">Cada barra es un día. La noche cuenta para el día en que empezó.</div>
-    <div class="leg"><span><i style="background:var(--t420)"></i>420 (L–J día)</span><span><i style="background:var(--t421)"></i>421 (L–J noche)</span><span><i style="background:var(--t422)"></i>422 (V–D)</span></div>${tendenciaDias(lst)}`;
+  semSel(); const fin = sumaDias(SEMSEL, 6);
+  $('cTend').innerHTML = `<h3>Piezas por día y turno</h3><div class="wkn"><button type="button" data-semsel="-7" aria-label="Semana anterior">‹</button><b>${SEM(SEMSEL)} · ${+SEMSEL.slice(8)}/${+SEMSEL.slice(5, 7)} al ${+fin.slice(8)}/${+fin.slice(5, 7)}</b><button type="button" data-semsel="7" aria-label="Semana siguiente">›</button></div>
+    <div class="sub">Cada barra es un día. La noche cuenta para el día en que empezó.</div>
+    <div class="leg"><span><i style="background:var(--t420)"></i>420 (L–J día)</span><span><i style="background:var(--t421)"></i>421 (L–J noche)</span><span><i style="background:var(--t422)"></i>422 (V–D)</span></div>${tendenciaDias()}`;
   $('cPare').innerHTML = VISTA === 'falla'
     ? `<h3>SFR por línea y modelo</h3><div class="sub">Piezas de SFR por máquina</div>${barras(cuenta(lst, r => [[r.linea + (r.modelo ? ' ' + r.modelo : ''), r.piezas.length]]))}`
     : `<h3>Pareto de fallas</h3><div class="sub">Piezas por falla y % acumulado</div>${pareto(lst)}`;
@@ -405,6 +412,7 @@ document.addEventListener('click', async e => {
   if(g('#btnComo')){ abrirHoja('shComo'); return; }
   if(g('#btnRef')){ const b = g('#btnRef'); b.disabled = true; try{ await cargar(); toast('Tablero actualizado'); }catch(err){ toast(err.message); } finally{ b.disabled = false; } return; }
   if(g('#btnXls')){ bajarExcel(); return; }
+  if(x = g('[data-semsel]')){ SEMSEL = sumaDias(semSel(), +x.dataset.semsel); pintarTodo(); return; }
   if(x = g('[data-per]')){ const v = x.dataset.per; PER = /^WK/.test(v) ? v : +v; pintarTodo(); return; }
   if(x = g('#btnCfg')){ pintarCfg(); abrirHoja('shCfg'); return; }
   if(g('#cfgOk')) return guardarPrecios();

@@ -127,7 +127,7 @@ async function vInstr(){
       <div class="m"><b>${esc(d.nombre)}</b> (No. ${esc(d.num)}) · ${fecha(d.actualizado||d.fecha)} · ${d.pasos} pasos · ${d.fotos} fotos</div>
       ${d.desc?`<div class="x">${esc(d.desc)}</div>`:''}
       <div class="rev"><input placeholder="Nota (opcional; la ve el autor)" value="${esc(d.nota||'')}" data-inota="${esc(d.id)}">
-        ${d.estado!=='aprobada'?`<button class="btn ok" data-iest="aprobada" data-id="${esc(d.id)}">✓ Aprobar</button>`:''}
+        ${d.estado!=='aprobada'?`${d.app==='linea'?'':`<select data-icat="${esc(d.id)}" style="height:40px"><option value="">Categoría…</option>${[['alineacion','Alineación (+UV)'],['dispensado','Dispensado'],['software','Software / MES'],['general','General']].map(([k,t])=>`<option value="${k}" ${d.cat===k?'selected':''}>${t}</option>`).join('')}</select>`}<button class="btn ok" data-iest="aprobada" data-id="${esc(d.id)}">✓ Aprobar</button>`:''}
         ${d.estado!=='rechazada'?`<button class="btn no" data-iest="rechazada" data-id="${esc(d.id)}">✕ No aprobar</button>`:''}
         ${d.estado!=='pendiente'?`<button class="btn" data-iest="pendiente" data-id="${esc(d.id)}">Regresar a revisión</button>`:''}
         <button class="btn" data-iborrar="${esc(d.id)}">Borrar</button></div></div></div>`).join('') || '<div class="empty">No hay instrucciones aquí.</div>'}`;
@@ -202,7 +202,9 @@ $('out').addEventListener('click', async e => {
   if(t.closest('[data-fi]')){ filtroI = t.closest('[data-fi]').dataset.fi; return vInstr(); }
   const ie = t.closest('[data-iest]');
   if(ie){ const nota = $('out').querySelector(`[data-inota="${CSS.escape(ie.dataset.id)}"]`)?.value || '';
-    try{ await api('instrucciones/estado', {method:'POST', body: JSON.stringify({id: ie.dataset.id, estado: ie.dataset.iest, nota})}); toast(ie.dataset.iest==='aprobada'?'Aprobada':ie.dataset.iest==='rechazada'?'No aprobada':'Regresada a revisión'); vInstr(); }catch(err){ alert(err.message); } return; }
+    const cat = $('out').querySelector(`[data-icat="${CSS.escape(ie.dataset.id)}"]`)?.value;
+    if(ie.dataset.iest==='aprobada' && cat===''){ return alert('Elige la categoría (estación) antes de aprobar.'); }
+    try{ await api('instrucciones/estado', {method:'POST', body: JSON.stringify({id: ie.dataset.id, estado: ie.dataset.iest, nota, ...(cat ? {cat} : {})})}); toast(ie.dataset.iest==='aprobada'?'Aprobada':ie.dataset.iest==='rechazada'?'No aprobada':'Regresada a revisión'); vInstr(); }catch(err){ alert(err.message); } return; }
   const ib = t.closest('[data-iborrar]');
   if(ib && confirm('¿Borrar esta instrucción y sus fotos para siempre?')){ await api('instrucciones/borrar', {method:'POST', body: JSON.stringify({id: ib.dataset.iborrar})}); vInstr(); return; }
   if(t.closest('[data-dias]')) return vActividad(+t.closest('[data-dias]').dataset.dias);

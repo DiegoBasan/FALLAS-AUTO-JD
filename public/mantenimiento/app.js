@@ -67,7 +67,10 @@ async function vInicio(){
 }
 
 /* ---------- estación: flujo paso a paso ---------- */
-let D = null, ID = null, CHK = new Set(), CUR = 0;
+let D = null, ID = null, CHK = new Set(), CUR = 0, GO = false, NFOTO = null;
+const llaveGo = () => `jd_mant_go_${ID}_${D?.checklist?.act || ''}`;
+function guardarGo(){ try{ localStorage.setItem(llaveGo(), GO ? '1' : ''); }catch(e){} }
+function leerGo(){ try{ GO = localStorage.getItem(llaveGo()) === '1'; }catch(e){ GO = false; } }
 const llaveChk = () => `jd_mant_${ID}_${D?.checklist?.act || ''}`;
 const llaveCur = () => `jd_mant_cur_${ID}_${D?.checklist?.act || ''}`;
 function guardarChk(){ try{ localStorage.setItem(llaveChk(), JSON.stringify([...CHK])); }catch(e){} }
@@ -83,7 +86,7 @@ function pasosDe(bl){
 function bloqueHTML({b}){
   if(b.t === 'nota') return `<div class="nota">${esc(b.txt)}</div>`;
   const media = b.video
-    ? `<video class="vloop" src="${fotoUrl(b.foto)}" autoplay muted loop playsinline preload="auto"></video>`
+    ? `<video class="vloop" data-pausa src="${fotoUrl(b.foto)}" autoplay muted loop playsinline preload="auto"></video>`
     : `<img loading="lazy" src="${fotoUrl(b.foto)}" alt="" data-zoom="${esc(b.foto)}">`;
   return `<figure class="fg">${media}${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ''}</figure>`;
 }
@@ -96,21 +99,28 @@ function htmlEst(){
   let cuerpo;
   if(!bl.length) cuerpo = `<div class="vacio">Todavía no hay checklist para esta estación.${EDITOR ? '<button class="btn dk" data-editar>＋ Crear checklist</button>' : '<span style="font-size:13px">Ingeniería lo va a agregar.</span>'}</div>`;
   else if(!total) cuerpo = intro.map(bloqueHTML).join('');
+  else if(!GO){
+    cuerpo = `${intro.length ? `<div class="intro">${intro.map(bloqueHTML).join('')}</div>` : ''}
+      <div class="prog"><span>${hechos} de ${total}</span><span class="bar"><i style="width:${hechos / total * 100}%"></i></span></div>
+      <div class="inicio-m"><b>${total} pasos</b><span>Toca iniciar y avanza paso por paso, como en el metro. Cada paso puede tener fotos y videos.</span><button class="btn dk big" data-iniciar>▶ Iniciar mantenimiento</button></div>
+      <h3 class="lb">Pasos</h3>
+      <div class="ck">${pasos.map((q, k) => `<div class="paso ${CHK.has(q.i) ? 'hecho' : ''}" data-goto="${k}"><span class="bx">${CHK.has(q.i) ? '✓' : k + 1}</span><div><span class="n">Paso ${k + 1}</span><div class="tx">${esc(q.b.txt)}</div></div></div>`).join('')}</div>`;
+  }
   else {
     const p = pasos[CUR], listo = CHK.has(p.i);
     cuerpo = `${intro.length ? `<div class="intro">${intro.map(bloqueHTML).join('')}</div>` : ''}
       <div class="prog"><span>${hechos} de ${total}</span><span class="bar"><i style="width:${hechos / total * 100}%"></i></span></div>
+      <div class="metro" aria-label="Pasos">${pasos.map((q, k) => `<button class="mp ${CHK.has(q.i) ? 'ok' : ''} ${k === CUR ? 'on' : ''}" data-goto="${k}" aria-label="Paso ${k + 1}">${CHK.has(q.i) ? '✓' : k + 1}</button>`).join('')}</div>
       <div class="stepcard ${listo ? 'hecho' : ''}">
         <div class="sn">Paso ${CUR + 1} de ${total}${listo ? ' · ✓ hecho' : ''}</div>
         <div class="stx">${esc(p.b.txt)}</div>
-        ${p.extras.map(bloqueHTML).join('')}
+        ${p.extras.length ? `<div class="medios">${p.extras.map(bloqueHTML).join('')}</div>` : ''}
         <div class="btnrow">
           <button class="btn" data-prev ${CUR === 0 ? 'disabled' : ''}>← Anterior</button>
           ${listo ? '<button class="btn" data-desmarcar>Desmarcar</button>' : '<button class="btn ok" data-hecho>✓ Hecho</button>'}
           <button class="btn" data-next ${CUR >= total - 1 ? 'disabled' : ''}>Siguiente →</button>
         </div>
       </div>
-      <div class="dots">${pasos.map((q, k) => `<button class="dotp ${CHK.has(q.i) ? 'ok' : ''} ${k === CUR ? 'on' : ''}" data-goto="${k}" aria-label="Paso ${k + 1}">${k + 1}</button>`).join('')}</div>
       ${hechos === total ? '<div class="listo">✓ Todos los pasos están listos. Ya puedes terminar el mantenimiento.</div>' : ''}
       <h3 class="lb">Todos los pasos</h3>
       <div class="ck">${pasos.map((q, k) => `<div class="paso ${CHK.has(q.i) ? 'hecho' : ''} ${k === CUR ? 'actual' : ''}" data-goto="${k}"><span class="bx">${CHK.has(q.i) ? '✓' : k + 1}</span><div><span class="n">Paso ${k + 1}</span><div class="tx">${esc(q.b.txt)}</div></div></div>`).join('')}</div>`;
@@ -122,18 +132,24 @@ function htmlEst(){
       <div class="tile ${malBack(s) ? 'rojo' : ''}"><span>Último backup</span><b>${s.backup ? f(s.backup.t) : '—'}</b><small>${s.backup ? hace(s.backup.t) : 'sin registro'}</small></div>
     </div>
     ${cuerpo}
+    <h3 class="lb">Notas y fotos del mantenimiento</h3>
+    <div class="notasec">
+      <textarea id="nTxt" rows="2" placeholder="Qué se encontró, cambios, pendientes…"></textarea>
+      <div class="nfila"><label class="btn"><input type="file" id="nFoto" accept="image/*" hidden>📷 Foto</label>${NFOTO ? `<img class="nprev" src="${NFOTO}" alt=""><button class="chip" data-nofoto>Quitar foto</button>` : ''}<button class="btn dk" data-nota>Guardar nota</button></div>
+      <div class="err" id="nErr"></div>
+    </div>
     <div class="acciones">${total && hechos === total
       ? '<button class="btn dk" data-terminar>✓ Terminar mantenimiento</button>'
       : `<button class="btn" data-terminar>${total ? `Terminar con ${total - hechos} paso${total - hechos === 1 ? '' : 's'} sin hacer` : 'Terminar mantenimiento'}</button>`}
       <button class="btn" data-backup>💾 Registrar backup de hoy</button></div>
     ${D.checklist?.plantilla ? '<p class="faint" style="font-size:12.5px;margin:10px 4px 0">Rutina base de Gecko (de Diego). Al guardar un checklist propio, reemplaza esta.</p>' : ''}
     ${D.checklist?.act ? `<p class="faint" style="font-size:12px;margin:10px 4px 0">Checklist actualizado por ${esc(D.checklist.por)} el ${fAnio(D.checklist.act)}</p>` : ''}
-    <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div><b>${x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
+    <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div>${x.tipo === 'nota' && x.foto ? `<img class="hfoto" src="${fotoUrl(x.foto)}" alt="" data-zoom="${esc(x.foto)}">` : ''}<b>${x.tipo === 'nota' ? '📝 ' + esc(x.txt || 'Foto') : x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
 }
 function repintar(){ $('out').innerHTML = htmlEst(); guardarCur(); }
 async function vEstacion(id){
   if(!est(id)) return vInicio();
-  ID = id; D = await api('est/' + id); EDITOR = D.editor; leerChk(); leerCur();
+  ID = id; D = await api('est/' + id); EDITOR = D.editor; leerChk(); leerCur(); leerGo();
   return htmlEst();
 }
 /* siguiente paso sin hacer, a partir del actual (y si no hay, desde el principio) */
@@ -206,10 +222,28 @@ function abrirEtiqueta(){
   document.body.appendChild(el);
 }
 
+/* ---------- notas y fotos del mantenimiento ---------- */
+async function guardarNota(){
+  const txt = ($('nTxt')?.value || '').trim();
+  if(!txt && !NFOTO) return ($('nErr').textContent = 'Escribe una nota o agrega una foto.');
+  try{
+    let foto = '';
+    if(NFOTO){ const r = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: NFOTO})}); const j = await r.json(); if(!r.ok) throw new Error(j.error || 'No se subió la foto'); foto = j.id; }
+    await api('nota/' + ID, {method:'POST', body: JSON.stringify({txt, foto})});
+    NFOTO = null; ESTADO = null; toast('Nota guardada'); D = await api('est/' + ID); repintar();
+  }catch(err){ $('nErr').textContent = err.message; }
+}
+$('out').addEventListener('change', async e => {
+  if(e.target.id !== 'nFoto' || !e.target.files[0]) return;
+  NFOTO = await comprimirImagen(e.target.files[0], {max: 1100, kb: 200});
+  repintar();
+});
+
 /* ---------- eventos ---------- */
 function verFoto(src){ const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);display:grid;place-items:center;padding:16px'; d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%;border-radius:10px">`; d.onclick = () => d.remove(); document.body.appendChild(d); }
 $('out').addEventListener('click', async e => {
   const t = e.target, g = s => t.closest(s); let x;
+  if(x = g('video[data-pausa]')){ x.paused ? x.play() : x.pause(); return; }
   if(ED){
     if(g('[data-cancelar]')){ if(confirm('¿Salir sin guardar los cambios del checklist?')){ salirEditor(); ruta(); } return; }
     if(g('[data-guardar]')) return guardar();
@@ -224,13 +258,16 @@ $('out').addEventListener('click', async e => {
   }
   if(g('[data-volver]')){ location.hash = ''; return; }
   if(g('[data-editar]')) return editar();
+  if(g('[data-iniciar]')){ GO = true; guardarGo(); return repintar(); }
+  if(g('[data-nota]')) return guardarNota();
+  if(g('[data-nofoto]')){ NFOTO = null; return repintar(); }
   if(g('[data-hecho]')){ const {pasos} = pasosDe(D.checklist.bloques); const p = pasos[CUR]; if(!p) return;
     CHK.add(p.i); guardarChk(); CUR = siguienteSinHacer(pasos, CUR); return repintar(); }
   if(g('[data-desmarcar]')){ const {pasos} = pasosDe(D.checklist.bloques); const p = pasos[CUR]; if(!p) return;
     CHK.delete(p.i); guardarChk(); return repintar(); }
   if(g('[data-prev]')){ CUR = Math.max(0, CUR - 1); return repintar(); }
   if(g('[data-next]')){ const {pasos} = pasosDe(D.checklist.bloques); CUR = Math.min(pasos.length - 1, CUR + 1); return repintar(); }
-  if(x = g('[data-goto]')){ CUR = +x.dataset.goto; return repintar(); }
+  if(x = g('[data-goto]')){ GO = true; guardarGo(); CUR = +x.dataset.goto; return repintar(); }
   if(x = g('[data-zoom]')) return verFoto(fotoUrl(x.dataset.zoom));
   if(g('[data-etiq]')) return abrirEtiqueta();
   if(g('[data-terminar]')){
@@ -239,7 +276,7 @@ $('out').addEventListener('click', async e => {
     if(tot && h < tot){ nota = prompt(`Faltan ${tot - h} de ${tot} pasos. ¿Por qué se termina así? (se guarda como nota)`); if(nota === null) return; }
     else if(!confirm('¿Terminar el mantenimiento? La etiqueta vencerá en un mes.')) return;
     x = t.closest('[data-terminar]'); x.disabled = true;
-    try{ const r = await api('realizar/' + ID, {method:'POST', body: JSON.stringify({hechos: h, nota})}); CHK = new Set(); CUR = 0; guardarChk(); guardarCur(); ESTADO = null; toast(`Mantenimiento registrado · etiqueta vence ${f(r.etiqueta)}`); track('mant', {ruta:'mantenimiento/' + ID}); ruta(); }
+    try{ const r = await api('realizar/' + ID, {method:'POST', body: JSON.stringify({hechos: h, nota})}); CHK = new Set(); CUR = 0; GO = false; guardarChk(); guardarCur(); guardarGo(); ESTADO = null; toast(`Mantenimiento registrado · etiqueta vence ${f(r.etiqueta)}`); track('mant', {ruta:'mantenimiento/' + ID}); ruta(); }
     catch(err){ alert(err.message); x.disabled = false; } return;
   }
   if(g('[data-backup]')){

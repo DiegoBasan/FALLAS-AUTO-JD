@@ -107,8 +107,11 @@ const CSS_FIJO = `
 .ff .br.si{background:rgba(34,160,107,.09)} .ff .br.si em{background:rgba(34,160,107,.9);color:#fff}
 .ff .br.no{background:rgba(229,72,77,.07)} .ff .br.no em{background:rgba(229,72,77,.9);color:#fff}
 .ff .ims{display:flex;gap:8px;overflow-x:auto;margin-top:10px;padding-bottom:2px}
-.ff .ims figure{margin:0;flex:0 0 auto;max-width:min(320px,78vw)}
-.ff .ims img{display:block;max-height:200px;max-width:100%;border-radius:12px;border:1px solid var(--line,#ddd);cursor:zoom-in;background:#fff}
+.ff .ims{overflow:visible;flex-wrap:wrap}
+.ff .ims figure{margin:0;flex:1 1 calc(50% - 4px);min-width:0;max-width:100%;display:grid;gap:4px;align-content:start}
+.ff .ims figure:only-child{flex:0 1 min(100%,260px)}
+.ff .ims img{display:block;width:100%;height:auto;max-height:150px;object-fit:contain;border-radius:10px;border:1px solid var(--line,#ddd);cursor:zoom-in;background:#fff}
+.ff .ims figcaption{font-size:12px;line-height:1.3;color:var(--ink2,#555)}
 .ff .pj{display:inline-flex;align-items:center;gap:3px;font-weight:800;color:inherit;text-decoration:none;border-bottom:2px solid currentColor;cursor:pointer;white-space:nowrap}
 .ff .fs{scroll-margin-top:178px}
 .gflow{min-width:0;max-width:100%}

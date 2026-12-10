@@ -7,8 +7,7 @@ import {PROCS, procInline, guideHTML} from '../shared/procs.js';
 import {tx, LEYENDA, plain} from '../shared/txt.js';
 import {flowFijo} from '../shared/flow.js';
 import {DEBUG} from './data/debug.js';
-import {yo, track, mountAportes, ocultarFab, fabInstruccion, puedeVer} from '../shared/cuenta.js';
-import {montarInstHome} from '../shared/instr.js';
+import {yo, api, toast, track, mountAportes, ocultarFab, fabInstruccion, puedeVer} from '../shared/cuenta.js';
 import {explicaHTML, EX_CSS} from '../shared/explica.js';
 import {conImagenes} from './data/imagenes.js';
 import {NOTAS, PROCEDIMIENTOS, FRECUENCIA, FRECUENCIA_FUENTE} from './data/notas.js';
@@ -150,15 +149,29 @@ function docsHTML(docs, terms){
 const COMUNES = ['comunicacion','alineacion','vis233','retest','despega'];
 /* [nombre, fallas, color]: el color de la estación pinta el icono de cada falla y su flujo */
 const ESTACIONES = [
-  ['Alineación (+UV)', ['alineacion','prefocus','lensplace','pick-choca','despega','gripper','retest'], '#12A594'],
-  ['Dispensado', ['vis233','dispensado','delo','particulas'], '#D6409F'],
-  ['Software / MES', ['software','progresion'], '#3E63DD'],
-  ['General', ['comunicacion','mecanico'], '#5E6B78'],
+  ['Alineación (+UV)', ['alineacion','prefocus','lensplace','pick-choca','despega','gripper','retest'], '#12A594', 'alineacion'],
+  ['Dispensado', ['vis233','dispensado','delo','particulas'], '#D6409F', 'dispensado'],
+  ['Software / MES', ['software','progresion'], '#3E63DD', 'software'],
+  ['General', ['comunicacion','mecanico'], '#5E6B78', 'general'],
 ];
+/* pin de cámara (lo marca el admin): falta al menos una foto de ese proceso */
+let FOTOFALTA = new Set(), INS_K = [];
+const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const PERSONA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg>';
+const pinHTML = id => SES.adm
+  ? `<button type="button" class="pin ${FOTOFALTA.has(id)?'on':''}" data-pin="${id}" aria-label="${FOTOFALTA.has(id)?'Quitar marca: falta foto':'Marcar: falta foto'}">${CAM}</button>`
+  : (FOTOFALTA.has(id) ? `<span class="pin on" aria-label="Falta una foto de este proceso">${CAM}</span>` : '');
+const colCat = k => (ESTACIONES.find(e=>e[3]===k) || ESTACIONES[3])[2];
+const cardIns = d => `<a class="mode ins" href="/instrucciones/#i/${encodeURIComponent(d.id)}" style="--ic:${colCat(d.cat||'general')}"><span class="persona" aria-label="Aportada por la gente">${PERSONA}</span><div class="top-r"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></div></div><b>${esc(d.titulo)}</b><span>${d.pasos} paso${d.pasos===1?'':'s'} · ${esc(d.nombre)}${d.estado==='aprobada'?'':' · en revisión'}</span></a>`;
+async function togglePin(id){
+  const on = !FOTOFALTA.has(id);
+  try{ const r = await api('fotofalta', {method:'POST', body: JSON.stringify({id, on})}); FOTOFALTA = new Set(r.ids); toast(on ? 'Marcada: falta foto' : 'Marca quitada'); route(); }
+  catch(err){ alert(err.message); }
+}
 const estDe = id => ESTACIONES.find(e=>e[1].includes(id)) || ['Otras', [], '#FF7F66'];
 const colDe = id => estDe(id)[2];
 const dotEst = e => `<i class="edot" style="--ic:${e[2]}"></i>`;
-const card = f => `<div class="mode" data-go="f/${f.id}" style="--ic:${colDe(f.id)}"><div class="top-r"><div class="ic">${icon(f.id)}</div></div><b>${esc(plain(f.titulo))}</b><span>${esc(plain(f.corto))}</span>${codeChips(f.codigos.slice(0,4))}</div>`;
+const card = f => `<div class="mode" data-go="f/${f.id}" style="--ic:${colDe(f.id)}">${pinHTML(f.id)}<div class="top-r"><div class="ic">${icon(f.id)}</div></div><b>${esc(plain(f.titulo))}</b><span>${esc(plain(f.corto))}</span>${codeChips(f.codigos.slice(0,4))}</div>`;
 function homeView(){
   const byId = id => FALLAS.find(f=>f.id===id);
   const usados = new Set(ESTACIONES.flatMap(e=>e[1]));
@@ -166,14 +179,14 @@ function homeView(){
   let h = `${sh('cause','Lo más común',1)}<div class="list top5">${COMUNES.map(byId).filter(Boolean).map(f=>`<div class="row" data-go="f/${f.id}" style="--ic:${colDe(f.id)}"><b class="ic" style="width:36px;height:36px">${icon(f.id)}</b><span>${esc(f.titulo)}<small>${esc(f.codigos.slice(0,4).join(' · '))}</small></span><span class="faint">›</span></div>`).join('')}</div>`;
   h += `<div class="link" data-go="tools/linea" style="margin-top:10px"><span>🧮 Explicar una línea ARC / VIS / PRE</span><span class="faint">›</span></div>`;
   h += `<hr class="sep">${sh('steps','Por estación',1)}`;
-  ESTACIONES.forEach(e=>{ const fs = e[1].map(byId).filter(Boolean); if(fs.length) h += `<h3 class="lb">${dotEst(e)}${esc(e[0])}</h3><div class="modes">${fs.map(card).join('')}</div>`; });
+  ESTACIONES.forEach(e=>{ const fs = e[1].map(byId).filter(Boolean); const ins = INS_K.filter(d=>(d.cat||'general')===e[3] && (d.estado==='aprobada' || SES.adm)); if(fs.length||ins.length) h += `<h3 class="lb">${dotEst(e)}${esc(e[0])}</h3><div class="modes">${fs.map(card).join('')}${ins.map(cardIns).join('')}</div>`; });
   if(resto.length) h += `<h3 class="lb">${dotEst(estDe(''))}Otras</h3><div class="modes">${resto.map(card).join('')}</div>`;
-  h += `<hr class="sep"><div id="instHome"></div>`;
+  h += `<a class="link" href="/instrucciones/#nueva/kasalis" style="margin-top:10px"><span>＋ Documentar un proceso (instrucción con fotos)</span><span class="faint">›</span></a>`;
   h += `<hr class="sep">${sh('tip','Herramientas',1)}<div class="link" data-go="guias"><span>📘 Guías del programa (${Object.keys(PROCS).filter(visible).length})</span><span class="faint">›</span></div>
     <div class="link" data-go="debug"><span>🛠 Debug · material en revisión (${DEBUG.length})</span><span class="faint">›</span></div>${LEYENDA}`;
   return h;
 }
-let SES = {nivel:'operador', procNiveles:{}};
+let SES = {nivel:'operador', procNiveles:{}, adm:false};
 const visible = id => puedeVer(SES.procNiveles[id] || 'operador', SES.nivel);
 function procList(ids){
   ids = ids.filter(visible);
@@ -185,7 +198,7 @@ function guiasTab(){
 function fallaView(id){
   const f = FALLAS.find(x=>x.id===id); if(!f) return homeView();
   const e = estDe(f.id);
-  return `<div class="head"><div class="k"><span class="tag">Kasalis</span> <span class="etag" style="--ic:${e[2]}">${esc(e[0])}</span></div><h2>${esc(f.titulo)}</h2><p>${esc(f.corto)}</p>${codeChips(f.codigos, true)}</div>
+  return `${FOTOFALTA.has(f.id) ? `<div class="falta-foto">${CAM}<span>Falta al menos una foto de este proceso. Si la tienes, aporta con <b>＋ Aportar</b>.</span></div>` : ''}<div class="head"><div class="k"><span class="tag">Kasalis</span> <span class="etag" style="--ic:${e[2]}">${esc(e[0])}</span></div><h2>${esc(f.titulo)}</h2><p>${esc(f.corto)}</p>${codeChips(f.codigos, true)}</div>
     <div class="fv"><section>${sh('steps','Qué hacer, paso a paso',1)}${gflow(f)}${f.link?`<a class="link" href="${f.link.href}"><span>${esc(f.link.t)}</span><span class="faint">↗</span></a>`:''}${['vis233','dispensado'].includes(f.id)?`<div class="link" data-go="tools/linea"><span>🧮 Explicar la línea ARC / VIS de la máquina</span><span class="faint">›</span></div>`:''}</section>
     <aside>${causesHTML(f)}</aside></div>${LEYENDA}`;
 }
@@ -332,7 +345,7 @@ function route(){
   if(gf){ const f = FALLAS.find(x=>x.id===gf.dataset.fid); ap = {el: gf, ref:'kasalis:'+f.id, app:'kasalis', fallaId:f.id, titulo: plain(f.titulo), pasos: f.flujo.map(x=>plain(x.p))}; }
   const gp = $('out').querySelector('.gflow-p');
   if(gp){ const p = PROCS[gp.dataset.pid]; ap = {el: gp, ref:'kasalis-p:'+gp.dataset.pid, app:'kasalis', fallaId:'p:'+gp.dataset.pid, titulo: plain(p.titulo), pasos: p.pasos.map(x=>plain(x.texto))}; }
-  if(ap) mountAportes(ap.el, ap); else if(!raw){ fabInstruccion('kasalis'); montarInstHome($('instHome'), 'kasalis', sh('doc','Instrucciones de la gente',1)); } else ocultarFab();
+  if(ap) mountAportes(ap.el, ap); else if(!raw){ fabInstruccion('kasalis'); } else ocultarFab();
   if(raw.startsWith('s/')){ clearTimeout(trk); const q = raw.slice(2), n = $('out').querySelectorAll('.row,.mode,.doc').length; trk = setTimeout(()=>track('busqueda', {q, n, ruta:'kasalis'}), 1500); }
   else track('vista', {ruta: 'kasalis/' + (raw || 'inicio'), titulo: title});
   $('back').style.display = sub ? '' : 'none';
@@ -344,6 +357,7 @@ function route(){
 let depth = 0;
 function go(h){ depth++; location.hash = h; }
 $('out').addEventListener('click', e=>{
+  const pb = e.target.closest('[data-pin]'); if(pb){ e.preventDefault(); e.stopPropagation(); return togglePin(pb.dataset.pin); }
   const t = e.target.closest('[data-go]'); if(t){ e.preventDefault(); go(t.dataset.go); } });
 $('back').onclick = ()=>{ if(depth>0){ depth--; history.back(); } else location.hash=''; };
 let tmr;
@@ -356,4 +370,6 @@ $('out').addEventListener('input', e=>{ if(e.target.id==='misnotas'){ try{ local
   if(e.target.id==='exIn'){ const v = e.target.value; try{ localStorage.setItem('jd_ex_linea', v); }catch(_){} $('exOut').innerHTML = v.trim() ? explicaHTML(v) : ''; } });
 $('out').addEventListener('click', e=>{ const b = e.target.closest('[data-ej]'); if(b){ const t = $('exIn'); t.value = EJEMPLOS[b.dataset.ej]; t.dispatchEvent(new Event('input', {bubbles:true})); } });
 addEventListener('hashchange', route);
-yo().then(r=>{ SES = {nivel: r.yo.nivel, procNiveles: r.procNiveles || {}}; }).catch(()=>{}).finally(route);
+yo().then(r=>{ SES = {nivel: r.yo.nivel, procNiveles: r.procNiveles || {}, adm: !!r.yo.adm}; FOTOFALTA = new Set(r.fotoFalta || []); }).catch(()=>{})
+  .then(()=>api('instrucciones?app=kasalis')).then(r=>{ INS_K = r.instrucciones || []; }).catch(()=>{})
+  .finally(route);

@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="/shared/ui.css">
 <style>
 /* colores de turno (validados para daltonismo en claro y oscuro); el texto nunca usa estos colores */
-:root{--t420:#2a78d6;--t421:#eb6834;--t422:#1baf7a;--mrb:#E5484D;--ok:#22A06B;--bad:#C2292E}
-:root[data-theme="dark"]{--t420:#3987e5;--t421:#d95926;--t422:#199e70;--ok:#4cc27f;--bad:#ff7a7d}
+:root{--t420:#0B3D91;--t421:#2F7BD6;--t422:#8EC5FF;--mrb:#E5484D;--ok:#22A06B;--bad:#C2292E}
+:root[data-theme="dark"]{--t420:#BFDCFF;--t421:#5AA0F5;--t422:#1F5FB8;--ok:#4cc27f;--bad:#ff7a7d}
 body{font-family:Inter,system-ui,sans-serif}
 main{max-width:1480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 14px 110px}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -30,6 +30,7 @@ main{max-width:1480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px
 .btn.cam{background:var(--mrb);color:#fff;border-color:transparent}
 .btn:disabled{opacity:.45}
 .per{display:flex;gap:4px;flex-wrap:wrap}
+.wkn{display:flex;align-items:center;gap:10px;margin:6px 0 2px}.wkn b{font-size:14px}.wkn button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:inherit;font-size:20px;cursor:pointer}
 .per button{border:1px solid var(--line);background:none;color:inherit;border-radius:99px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .per button.on{background:var(--ink);color:var(--bg);border-color:transparent}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}

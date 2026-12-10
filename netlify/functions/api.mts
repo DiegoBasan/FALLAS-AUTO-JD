@@ -106,7 +106,19 @@ export default async (req: Request, context: Context) => {
     if (!u || !u.activo) { context.cookies.delete({ name: COOKIE, path: "/" }); return err("Tu acceso ya no está activo.", 401); }
     const cfg = (await st("config").get("procNiveles", { type: "json" })) || {};
     const diseno = ((await st("config").get("diseno", { type: "json" })) as any)?.modo || "test";
-    return json({ yo: { num: s.num, nombre: s.nombre, nivel: s.nivel, rango: rango(s.nivel), adm: admin }, procNiveles: cfg, prueba: esPrueba(), diseno });
+    const fotoFalta = (((await st("config").get("fotoFalta", { type: "json" })) as any)?.ids) || [];
+    return json({ yo: { num: s.num, nombre: s.nombre, nivel: s.nivel, rango: rango(s.nivel), adm: admin }, procNiveles: cfg, prueba: esPrueba(), diseno, fotoFalta });
+  }
+
+  if (r0 === "fotofalta" && M === "POST") {   // pin de cámara: falta foto de un proceso (solo el admin con su contraseña)
+    if (!admin) return err("Solo el administrador (con su contraseña) marca las fotos que faltan.", 403);
+    const { id: fid, on } = await body();
+    if (!/^[a-z0-9-]{1,60}$/.test(String(fid || ""))) return err("Falla no válida.", 400);
+    const cur = ((await st("config").get("fotoFalta", { type: "json" })) as any) || {};
+    const set = new Set<string>(Array.isArray(cur.ids) ? cur.ids : []);
+    if (on) set.add(String(fid)); else set.delete(String(fid));
+    await st("config").setJSON("fotoFalta", { ids: [...set] });
+    return json({ ok: true, ids: [...set] });
   }
 
   if (r0 === "diseno" && M === "POST") {   // modo de diseño para todos: solo el admin con su contraseña
@@ -205,7 +217,7 @@ export default async (req: Request, context: Context) => {
   if (r0 === "instrucciones") {
     const store = st("instrucciones");
     const ve = (d: any) => admin || d.estado === "aprobada" || d.num === s.num;
-    const resumen = (d: any) => ({ id: d.id, app: d.app, titulo: d.titulo, desc: d.desc, num: d.num, nombre: d.nombre, fecha: d.fecha, actualizado: d.actualizado,
+    const resumen = (d: any) => ({ id: d.id, app: d.app, cat: d.cat || "", titulo: d.titulo, desc: d.desc, num: d.num, nombre: d.nombre, fecha: d.fecha, actualizado: d.actualizado,
       estado: d.estado, nota: d.nota, pasos: d.bloques.filter((b: any) => b.t === "paso").length, fotos: d.bloques.filter((b: any) => b.t === "foto").length,
       portada: d.bloques.find((b: any) => b.t === "foto" && b.foto)?.foto || null });
     if (M === "GET" && !r1) {
@@ -248,10 +260,12 @@ export default async (req: Request, context: Context) => {
     }
     if (M === "POST" && r1 === "estado") {
       if (!admin) return err("Solo el administrador.", 403);
-      const { id: did, estado, nota } = await body();
+      const { id: did, estado, nota, cat } = await body();
       if (!["pendiente", "aprobada", "rechazada"].includes(estado)) return err("Estado inválido.");
       const doc = (await store.get(String(did), { type: "json" })) as any;
       if (!doc) return err("No existe.", 404);
+      if (cat !== undefined) doc.cat = ["alineacion", "dispensado", "software", "general"].includes(String(cat)) ? String(cat) : "";   // categoría = estación de Kasalis
+      if (estado === "aprobada" && !doc.cat && doc.app === "kasalis") return err("Elige la categoría (estación) antes de aprobar.");
       doc.estado = estado; doc.nota = limpio(nota, 1000); doc.revisado = { por: s.nombre, fecha: new Date().toISOString() };
       await store.setJSON(doc.id, doc);
       return json({ ok: true });

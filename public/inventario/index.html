@@ -175,6 +175,13 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 :root[data-theme="dark"] .ipn .ok{color:#4cc27f}:root[data-theme="dark"] .ipn .ko{color:#ff7a7d}
 .ipestado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.ipestado>div{padding:10px;border-radius:12px;background:var(--surface2);display:grid;gap:2px}.ipestado b{font-size:22px;line-height:1}.ipestado span{font-size:12px;color:var(--ink2)}.ipestado .ok b{color:var(--ok)}.ipestado .ko b{color:var(--fail)}.ipestado .rep b{color:var(--warn)}
 .acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.acc-grid .btn{height:46px;font-size:14px}
+.acc{border:0;border-radius:14px;padding:12px;text-align:left;display:grid;gap:2px;cursor:pointer;color:#fff;background:var(--c);border:2px solid transparent}
+.acc b{font-size:15px}.acc span{font-size:12px;opacity:.9}
+.acc-ok{--c:#1F9D55}.acc-warn{--c:#E0A100}.acc-ko{--c:#D93B30}.acc-neu{--c:#5E6B78}
+.acc.on{outline:3px solid var(--ink);outline-offset:1px}
+.ipconf{margin-top:8px;display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--surface2)}
+.qchips{display:flex;gap:6px}.qchips button{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}
+.ipconf .acts{display:flex;gap:8px}.ipconf .acts button{flex:1}
 </style></head><body><main>
 <div class="top"><h1>Inventario</h1><button class="round" id="btnCfg" data-bar hidden title="Configuración" aria-label="Configuración"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="round" data-theme-toggle data-bar></button></div>
 <nav class="seg" id="seg">
