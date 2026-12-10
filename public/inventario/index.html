@@ -167,14 +167,14 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .ipg.sinimg button{grid-template-columns:1fr}.ipg.sinimg button b{grid-column:1}.ipg.sinimg button .ipn{grid-column:1}
 .ipg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(min-width:760px){.ipg{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.ipg button{border:1px solid var(--line);border-radius:18px;background:var(--bg);color:inherit;font:inherit;padding:10px 12px;cursor:pointer;display:grid;grid-template-columns:40px 1fr;gap:6px 10px;align-items:center;text-align:left;min-width:0}
+.ipg button{border:1px solid var(--line);border-radius:18px;background:var(--bg);color:inherit;font:inherit;padding:12px 10px;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:6px;text-align:center;min-width:0}
 .ipg button:active{transform:scale(.97)}
-.ipg img{grid-row:1;width:40px;height:36px;object-fit:contain}
-.ipg b{font-size:14.5px}
-.ipn{grid-column:1/-1;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding-top:8px;border-top:1px solid var(--line);min-width:0}
-.ipn i{font-style:normal;font-weight:800;font-size:18px;letter-spacing:-.3px;line-height:1;min-width:0}
+.ipg img{width:34px;height:30px;object-fit:contain}
+.ipg b{font-size:13px;line-height:1.2}
+.ipn{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding-top:7px;border-top:1px solid var(--line);min-width:0}
+.ipn i{font-style:normal;font-weight:800;font-size:17px;letter-spacing:-.3px;line-height:1;min-width:0;text-align:center}
 .ipn i.rep{color:#C98A00}.ipn i.rep small{color:#C98A00}
-.ipn i small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.04em;color:var(--ink2);margin-top:3px;white-space:nowrap}
+.ipn i small{display:block;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--ink2);margin-top:3px;white-space:nowrap}
 .ipn .ok{color:#17744D}.ipn .ko{color:#C2292E}
 :root[data-theme="dark"] .ipn .ok{color:#4cc27f}:root[data-theme="dark"] .ipn .ko{color:#ff7a7d}
 .ipestado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.ipestado>div{padding:10px;border-radius:12px;background:var(--surface2);display:grid;gap:2px}.ipestado b{font-size:22px;line-height:1}.ipestado span{font-size:12px;color:var(--ink2)}.ipestado .ok b{color:var(--ok)}.ipestado .ko b{color:var(--fail)}.ipestado .rep b{color:var(--warn)}

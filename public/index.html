@@ -52,6 +52,17 @@ h3.lb{font-size:11.5px;font-weight:800;color:var(--ink3);text-transform:uppercas
 .w h4{margin:0 0 8px;font-size:14px;display:flex;align-items:center;gap:8px}
 .w h4 a{margin-left:auto;font-size:12px;font-weight:700;color:var(--ink2)}
 .w .sub{font-size:12px;color:var(--ink2);margin:-4px 0 8px}
+.ttl{font-size:11.5px;color:var(--ink3);font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px}
+.ttl:first-child{margin-top:0}
+.tg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tt{border:1px solid var(--line);border-radius:14px;background:var(--surface2);padding:10px 8px;display:grid;justify-items:center;text-align:center;gap:6px;min-width:0}
+.tt img{width:34px;height:30px;object-fit:contain}
+.tt .nm{font-size:13px;line-height:1.2}
+.tt .st{width:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;border-top:1px solid var(--line);padding-top:7px}
+.tt .st i{font-style:normal;font-weight:800;font-size:17px;line-height:1;text-align:center}
+.tt .st i small{display:block;font-size:9.5px;font-weight:800;letter-spacing:.06em;color:var(--ink2);margin-top:3px}
+.tt .ok{color:#17744D}.tt .ko{color:#C2292E}.tt .rp{color:#C98A00}
+:root[data-theme="dark"] .tt .ok{color:#4cc27f}:root[data-theme="dark"] .tt .ko{color:#ff7a7d}
 .cnt{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .cnt div{display:grid;gap:1px;padding:7px 9px;border-radius:12px;background:var(--surface2)}
 .cnt span{font-size:12px;color:var(--ink2);font-weight:600;line-height:1.2}
@@ -173,14 +184,16 @@ $('f').onsubmit = e => {
 
 /* ---------- puntas e interposers (contadores) ---------- */
 const PUNTAS = [['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moinsture'],['t20','Torx T20 · Final']];
-const INTER = [['elk','ELK'],['scorpion','Scorpion'],['moose','Moose'],['gecko','Gecko']];
+const INTER = [['elk','ELK','interposer-elk'],['scorpion','Scorpion','interposer-moose-scorpion'],['moose','Moose','interposer-moose-scorpion'],['gecko','Gecko','interposer-gecko']];
 async function widgetCont(){
   const r = await api('inv/estado');
   const p = r.puntas || {}, i = r.interposers || {};
-  $('wCont').innerHTML = `<div class="sub" style="margin:0 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Puntas Gecko · buenas</div>
-    <div class="cnt">${PUNTAS.map(([k, n]) => `<div><span>${esc(n)}</span><b class="ok">${(p[k] || {}).b || 0}</b></div>`).join('')}</div>
-    <div class="sub" style="margin:10px 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Interposers · buenos / malos</div>
-    <div class="cnt">${INTER.map(([k, n]) => `<div><span>${esc(n)}</span><b><span class="ok" style="font-size:20px;display:inline;color:inherit">${(i[k] || {}).b || 0}</span> <span class="ko" style="font-size:14px;display:inline">/ ${(i[k] || {}).m || 0}</span></b>${(i[k] || {}).r ? `<small class="rep" style="display:block;color:#C98A00;font-weight:800">${(i[k]).r} en reparación</small>` : ''}</div>`).join('')}</div>`;
+  const cab = t => `<div class="ttl">${t}</div>`;
+  $('wCont').innerHTML = `${cab('Puntas Gecko')}
+    <div class="tg">${PUNTAS.map(([k, n]) => `<div class="tt"><b class="nm">${esc(n)}</b><div class="st"><i class="ok">${(p[k] || {}).b || 0}<small>OK</small></i></div></div>`).join('')}</div>
+    ${cab('Interposers')}
+    <div class="tg">${INTER.map(([k, n, img]) => { const v = i[k] || {b:0, m:0, r:0}; return `<div class="tt"><img src="/inventario/img/${img}.png" alt=""><b class="nm">${esc(n)}</b>
+      <div class="st"><i class="ok">${v.b || 0}<small>OK</small></i><i class="ko">${v.m || 0}<small>NG</small></i>${v.r ? `<i class="rp">${v.r}<small>RP</small></i>` : ''}</div></div>`; }).join('')}</div>`;
 }
 
 /* ---------- MRB: esta semana, 3 meses, tendencia de fallas ---------- */
