@@ -107,18 +107,21 @@ export default async (req: Request, context: Context) => {
     const cfg = (await st("config").get("procNiveles", { type: "json" })) || {};
     const diseno = ((await st("config").get("diseno", { type: "json" })) as any)?.modo || "test";
     const fotoFalta = (((await st("config").get("fotoFalta", { type: "json" })) as any)?.ids) || [];
-    return json({ yo: { num: s.num, nombre: s.nombre, nivel: s.nivel, rango: rango(s.nivel), adm: admin }, procNiveles: cfg, prueba: esPrueba(), diseno, fotoFalta });
+    const infoFalla = (((await st("config").get("infoFalla", { type: "json" })) as any)?.ids) || [];
+    return json({ yo: { num: s.num, nombre: s.nombre, nivel: s.nivel, rango: rango(s.nivel), adm: admin }, procNiveles: cfg, prueba: esPrueba(), diseno, fotoFalta, infoFalla });
   }
 
-  if (r0 === "fotofalta" && M === "POST") {   // pin de cámara: falta foto de un proceso (solo el admin con su contraseña)
-    if (!admin) return err("Solo el administrador (con su contraseña) marca las fotos que faltan.", 403);
-    const { id: fid, on } = await body();
-    if (!/^[a-z0-9-]{1,60}$/.test(String(fid || ""))) return err("Falla no válida.", 400);
-    const cur = ((await st("config").get("fotoFalta", { type: "json" })) as any) || {};
+  if (r0 === "fotofalta" && M === "POST") {   // pines de edición: cámara (falta foto) e info (pendiente de información); solo el admin con su contraseña
+    if (!admin) return err("Solo el administrador (con su contraseña) marca los pines.", 403);
+    const { id: fid, on, tipo } = await body();
+    if (!/^[A-Za-z0-9:_.-]{1,90}$/.test(String(fid || ""))) return err("Falla no válida.", 400);
+    const clave = tipo === "info" ? "infoFalla" : "fotoFalta";
+    const cur = ((await st("config").get(clave, { type: "json" })) as any) || {};
     const set = new Set<string>(Array.isArray(cur.ids) ? cur.ids : []);
     if (on) set.add(String(fid)); else set.delete(String(fid));
-    await st("config").setJSON("fotoFalta", { ids: [...set] });
-    return json({ ok: true, ids: [...set] });
+    await st("config").setJSON(clave, { ids: [...set] });
+    const otra = ((await st("config").get(clave === "fotoFalta" ? "infoFalla" : "fotoFalta", { type: "json" })) as any)?.ids || [];
+    return json({ ok: true, ids: clave === "fotoFalta" ? [...set] : otra, infoIds: clave === "infoFalla" ? [...set] : otra });
   }
 
   if (r0 === "diseno" && M === "POST") {   // modo de diseño para todos: solo el admin con su contraseña
