@@ -146,7 +146,7 @@ function htmlEst(){
     <div class="acciones">${total && hechos === total
       ? '<button class="btn dk" data-terminar>✓ Terminar mantenimiento</button>'
       : `<button class="btn" data-terminar>${total ? `Terminar con ${total - hechos} paso${total - hechos === 1 ? '' : 's'} sin hacer` : 'Terminar mantenimiento'}</button>`}
-      <button class="btn" data-backup>💾 Registrar backup de hoy</button></div>
+      <button class="btn" data-backup>💾 Registrar backup</button></div>
     ${D.checklist?.plantilla ? '<p class="faint" style="font-size:12.5px;margin:10px 4px 0">Rutina base de Gecko (de Diego). Al guardar un checklist propio, reemplaza esta.</p>' : ''}
     ${D.checklist?.act ? `<p class="faint" style="font-size:12px;margin:10px 4px 0">Checklist actualizado por ${esc(D.checklist.por)} el ${fAnio(D.checklist.act)}</p>` : ''}
     <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div>${x.tipo === 'nota' && x.foto ? (x.video ? `<video class="hfoto vloop" src="${fotoUrl(x.foto)}" muted loop autoplay playsinline></video>` : `<img class="hfoto" src="${fotoUrl(x.foto)}" alt="" data-zoom="${esc(x.foto)}">`) : ''}<b>${x.tipo === 'nota' ? '📝 ' + esc(x.txt || 'Foto') : x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
@@ -173,13 +173,21 @@ function editar(){
   if(!ED.length) ED.push({k: ++kk, t:'paso', txt:''});
   document.body.classList.add('editing'); $('addbar').hidden = false; pintarEditor();
 }
+/* el bloque donde se toca define dónde cae lo siguiente que se agrega (sin volver a pintar, para no cerrar el teclado) */
+function setIns(i){
+  if(INS === i) return; INS = i;
+  const box = $('out'); const ins = box.querySelector('.insbar'); if(ins) ins.innerHTML = insTxt();
+  box.querySelectorAll('.blk').forEach(el => { const idx = ED.findIndex(b => b.k === +el.dataset.k); el.classList.toggle('ins', idx === INS); const bt = el.querySelector('[data-ins]'); if(bt) bt.textContent = idx === INS ? '✓ aquí' : '＋ después'; });
+}
 function salirEditor(){ ED = null; INS = null; document.body.classList.remove('editing'); $('addbar').hidden = true; }
+const insTxt = () => INS == null ? 'Los bloques nuevos se agregan <b>al final</b>. Toca un bloque (o «＋ después») para agregarlos debajo de él.' : `Los bloques nuevos se agregan <b>después del bloque ${INS + 1}</b>. <button class="chip" data-ins-clr>Volver al final</button>`;
+let CAMB = null;   // bloque de foto al que se le cambia la imagen
 function pintarEditor(){
   const [, n] = est(ID); let k = 0;
   $('out').innerHTML = `<div class="top"><button class="btn" data-cancelar>Cancelar</button><h1 style="font-size:18px">Checklist<small>${esc(n)}</small></h1><button class="btn dk" data-guardar>Guardar</button></div>
     <div class="faint" style="font-size:13px;margin:0 4px 12px">Cada <b>paso</b> es algo que se hace y se marca con ✓. Las <b>notas</b>, <b>fotos</b> y <b>videos</b> van debajo del paso al que pertenecen.</div>
-    <div class="insbar">${INS == null ? 'Los bloques nuevos se agregan <b>al final</b>. Toca «＋ después» en un bloque para agregar debajo de él.' : `Los bloques nuevos se agregan <b>después del bloque ${INS + 1}</b>. <button class="chip" data-ins-clr>Volver al final</button>`}</div>
-    ${ED.map((b, i) => `<div class="blk ${b.t === 'nota' ? 'nota2' : ''} ${INS === i ? 'ins' : ''}" data-k="${b.k}"><div class="bh"><span class="btag">${b.t === 'paso' ? 'Paso ' + (++k) : b.t === 'nota' ? 'Nota' : b.video ? 'Video (bucle)' : 'Foto'}</span>${b.t !== 'foto' ? `<button class="chip" data-tg>${b.t === 'paso' ? 'Hacer nota' : 'Hacer paso'}</button>` : ''}<button class="chip" data-ins>${INS === i ? '✓ aquí' : '＋ después'}</button>
+    <div class="insbar">${insTxt()}</div>
+    ${ED.map((b, i) => `<div class="blk ${b.t === 'nota' ? 'nota2' : ''} ${INS === i ? 'ins' : ''}" data-k="${b.k}"><div class="bh"><span class="btag">${b.t === 'paso' ? 'Paso ' + (++k) : b.t === 'nota' ? 'Nota' : b.video ? 'Video (bucle)' : 'Foto'}</span>${b.t !== 'foto' ? `<button class="chip" data-tg>${b.t === 'paso' ? 'Hacer nota' : 'Hacer paso'}</button>` : ''}<button class="chip" data-ins>${INS === i ? '✓ aquí' : '＋ después'}</button>${b.t === 'foto' ? '<button class="chip" data-cambiar>Cambiar foto</button>' : ''}
       <div class="bact"><button data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button><button data-mv="1" ${i === ED.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button><button data-del aria-label="Borrar">🗑</button></div></div>
       ${b.t === 'foto' ? (b.video ? `<video src="${b.prev || fotoUrl(b.foto)}" autoplay muted loop playsinline></video>` : `<img src="${b.prev || fotoUrl(b.foto)}" alt="">`) + (b.sub ? `<div class="up">${b.sub === 'error' ? 'No se subió · <button class="chip" data-retry>Reintentar</button>' : 'Subiendo…'}</div>` : '') + `<input data-cap placeholder="Pie de foto (opcional)" value="${esc(b.cap || '')}">`
         : `<textarea data-txt rows="2" placeholder="${b.t === 'paso' ? 'Qué se hace: ej. Limpiar los pogos con alcohol isopropílico' : 'Algo importante: cuidado, valor, herramienta…'}">${esc(b.txt || '')}</textarea>`}</div>`).join('')}
@@ -213,6 +221,24 @@ async function guardar(){
 }
 
 /* ---------- fecha de la etiqueta ---------- */
+/* backup: puede ser de hoy o de una fecha pasada (cuando se hizo y no se registró a tiempo) */
+function abrirBackup(){
+  const hoy = isoDe(Date.now());
+  const el = document.createElement('div'); el.className = 'hoja';
+  el.innerHTML = `<div class="hpp"><h2>Registrar backup</h2><div class="sub">¿Cuándo se hizo el backup? Puede ser de hoy o de una fecha pasada.</div>
+    <input type="date" id="bkF" value="${hoy}" min="2015-01-01" max="${hoy}"><div class="err" id="bkE"></div>
+    <div class="acts"><button class="btn" data-x>Cancelar</button><button class="btn dk" data-ok>Guardar backup</button></div></div>`;
+  el.addEventListener('click', async e => {
+    if(e.target === el || e.target.closest('[data-x]')) return el.remove();
+    if(e.target.closest('[data-ok]')){
+      const fecha = el.querySelector('#bkF').value; if(!fecha) return el.querySelector('#bkE').textContent = 'Pon la fecha del backup.';
+      try{ await api('backup/' + ID, {method:'POST', body: JSON.stringify({fecha})}); ESTADO = null; el.remove(); toast('Backup registrado'); ruta(); }
+      catch(err){ el.querySelector('#bkE').textContent = err.message; }
+    }
+  });
+  document.body.appendChild(el);
+}
+
 function abrirEtiqueta(){
   const hoy = D.etiqueta ? isoDe(D.etiqueta) : isoDe(Date.now() + 30 * DIA);
   const el = document.createElement('div'); el.className = 'hoja';
@@ -260,6 +286,7 @@ $('out').addEventListener('click', async e => {
     if(g('[data-ins-clr]')){ INS = null; return pintarEditor(); }
     const b = bloque(t); if(!b) return; const i = ED.indexOf(b);
     if(g('[data-ins]')){ INS = INS === i ? null : i; return pintarEditor(); }
+    if(g('[data-cambiar]')){ CAMB = b.k; return cambIn.click(); }
     if(x = g('[data-mv]')){ const j = i + +x.dataset.mv; [ED[i], ED[j]] = [ED[j], ED[i]]; INS = null; return pintarEditor(); }
     if(g('[data-tg]')){ b.t = b.t === 'paso' ? 'nota' : 'paso'; return pintarEditor(); }
     if(g('[data-retry]')) return subir(b);
@@ -286,20 +313,38 @@ $('out').addEventListener('click', async e => {
     const {pasos} = pasosDe(D.checklist?.bloques || []), tot = pasos.length, h = pasos.filter(p => CHK.has(p.i)).length;
     let nota = '';
     if(tot && h < tot){ nota = prompt(`Faltan ${tot - h} de ${tot} pasos. ¿Por qué se termina así? (se guarda como nota)`); if(nota === null) return; }
-    else if(!confirm('¿Terminar el mantenimiento? La etiqueta vencerá en un mes.')) return;
+    else if(!confirm('¿Terminar el mantenimiento de hoy? La etiqueta no cambia (se pone aparte).')) return;
     x = t.closest('[data-terminar]'); x.disabled = true;
-    try{ const r = await api('realizar/' + ID, {method:'POST', body: JSON.stringify({hechos: h, nota})}); CHK = new Set(); CUR = 0; GO = false; guardarChk(); guardarCur(); guardarGo(); ESTADO = null; toast(`Mantenimiento registrado · etiqueta vence ${f(r.etiqueta)}`); track('mant', {ruta:'mantenimiento/' + ID}); ruta(); }
+    try{ const r = await api('realizar/' + ID, {method:'POST', body: JSON.stringify({hechos: h, nota})}); CHK = new Set(); CUR = 0; GO = false; guardarChk(); guardarCur(); guardarGo(); ESTADO = null; toast('Mantenimiento registrado · la etiqueta no cambió'); track('mant', {ruta:'mantenimiento/' + ID}); ruta(); }
     catch(err){ alert(err.message); x.disabled = false; } return;
   }
-  if(g('[data-backup]')){
-    if(!confirm('¿Registrar que hoy se hizo el backup de esta estación?')) return;
-    try{ await api('backup/' + ID, {method:'POST', body: '{}'}); ESTADO = null; toast('Backup registrado'); ruta(); }catch(err){ alert(err.message); } return;
-  }
+  if(g('[data-backup]')) return abrirBackup();
 });
 $('out').addEventListener('input', e => {
   if(!ED) return; const b = bloque(e.target); if(!b) return;
   if(e.target.matches('[data-txt]')){ b.txt = e.target.value; crecer(e.target); }
   if(e.target.matches('[data-cap]')) b.cap = e.target.value;
+});
+/* tocar cualquier bloque lo marca para agregar debajo (no con los botones ni los campos) */
+$('out').addEventListener('pointerdown', e => {
+  if(!ED || e.target.closest('button,input,textarea,a')) return;
+  const w = e.target.closest('.blk'); if(!w) return;
+  const i = ED.findIndex(b => b.k === +w.dataset.k); if(i >= 0) setIns(i);
+});
+$('out').addEventListener('focusin', e => {
+  if(!ED) return; const w = e.target.closest('.blk'); if(!w) return;
+  const i = ED.findIndex(b => b.k === +w.dataset.k); if(i >= 0) setIns(i);
+});
+/* cambiar la imagen o el video de un bloque: el nuevo archivo reemplaza al anterior y vuelve a subir */
+const cambIn = Object.assign(document.createElement('input'), {type: 'file', accept: 'image/*,video/*', hidden: true});
+document.body.appendChild(cambIn);
+cambIn.addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; const b = ED && ED.find(x => x.k === CAMB); if(!file || !b) return;
+  try{
+    if(file.type.startsWith('video/')){ toast('Comprimiendo el video en bucle… tarda lo que dura el clip'); b.prev = await comprimirVideo(file); b.video = true; }
+    else { b.prev = await comprimirImagen(file, {max: 1100, kb: 200}); b.video = false; }
+    delete b.foto; await subir(b);
+  }catch(err){ toast(err.message || 'No se pudo usar el archivo'); }
 });
 $('addbar').addEventListener('click', e => {
   const b = e.target.closest('[data-add]'); if(!b) return;

@@ -4,7 +4,7 @@
      config   → { categorias, lineas, gavetas }   (gaveta = {id, n, tipo: piso | reja | maquina}; dibujo fijo, sin niveles)
      interposers / puntas → { <tipo>: {b, m} }  (b = buenos, m = malos; contadores que se suman o restan)
      m/<YYYY-MM>/<t36>-<r>  → movimiento (alta, entrada, retiro, edicion, baja, deshacer)
-   Permisos: ver y retirar = cualquiera con cuenta · agregar / entrada / editar = técnico o más · configuración = ingeniero o más · eliminar = admin. */
+   Permisos: ver y retirar = cualquiera con cuenta · agregar / entrada / editar = técnico o más · configuración = ingeniero o más · eliminar = ingeniero o más. */
 import { getStore } from "@netlify/blobs";
 import { rango, type Sesion } from "./auth.mts";
 
@@ -240,7 +240,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
         return json({ ok: true, n: r });
       }
       if (op === "eliminar") {
-        if (!admin) return err("Solo el administrador puede eliminar.", 403);
+        if (!puede("ingeniero")) return err("Solo ingeniero o admin puede eliminar.", 403);
         const r = await mutar(doc => { const it = doc.items[d.id]; if (!it) throw new Error("No existe ese material."); delete doc.items[d.id]; return it; });
         const mv = await movimiento({ tipo: "baja", id: r.id, pn: r.pn, desc: r.desc, delta: -r.cant, antes: r.cant, despues: 0, nota: txt(d.nota, 500) }, s);
         return json({ ok: true, mov: mv });

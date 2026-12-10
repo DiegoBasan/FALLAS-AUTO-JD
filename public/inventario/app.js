@@ -119,7 +119,7 @@ function contHTML(g){
     ? `<div class="ipt"><div class="ipth"><img class="pico" src="/inventario/img/${C.img}.png" alt=""><div><b>${C.titulo}</b><span>Toca una para actualizar</span></div></div></div>`
     : `<div class="ipt"><b>${C.titulo}</b><span>Toca uno para actualizar</span></div>`;
   return `<div class="card ipc">${head}<div class="ipg${C.img && g==='puntas' ? ' sinimg' : ''}">${C.tipos.map(([k, n, img]) => { const v = vals[k] || {b:0, m:0};
-    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>buenos</small></i>${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>malos</small></i>`}</span></button>`; }).join('')}</div></div>`;
+    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>buenos</small></i>${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>malos</small></i>`}${g === 'puntas' || !v.r ? '' : `<i class="rep">${v.r}<small>en rep.</small></i>`}</span></button>`; }).join('')}</div></div>`;
 }
 function formCont(g, t){
   const C = CONT[g], tip = C.tipos.find(x => x[0] === t), img = tip[2] || C.img || null;
@@ -135,7 +135,6 @@ function formCont(g, t){
     : {danado:{t:'Interposer dañado', sub:'Sale de buenos y pasa a malos', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
        rep:{t:'Mandar a reparar', sub:'Sale de malos y va a reparación', c:'warn', mov:{mover:'m2r'}, nota:'Enviado a reparar'},
        volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'},
-       usar:{t:'Usar interposers', sub:'Se usan buenas · sale de buenos', c:'warn', mov:{campo:'b', sg:-1}, nota:'Usadas'},
        nuevas:{t:'Ingresar nuevas interposers', sub:'Llegaron de fabricación · entran como buenas', c:'neu', mov:{campo:'b', sg:1}, nota:'Ingreso de nuevas (fabricación)'}};
   const botones = Object.entries(ACC).filter(([k]) => k !== 'nuevas').map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
   const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? 'Agrega o retira puntas' : 'Cuenta lo que hay físicamente'}</div></div></div>
@@ -288,15 +287,19 @@ function verItem(id){
       <span>Categoría</span><b>${esc(it.cat||'—')}</b><span>Línea</span><b>${esc((it.lineas||[]).join(', ')||'—')}</b>
       <span>Marca</span><b>${esc(it.marca||'—')}</b><span>Equipo</span><b>${esc(it.equipo||'—')}</b><span>Dónde</span><b>${esc(lugarTxt(it)||'—')}</b>
 <span>Último cambio</span><b style="font-weight:500">${esc(it.por)} · ${fecha(it.act)}</b></div>
-    ${g?`<div style="text-align:center;margin:6px 0 4px">${gavSVG(g, {alto:120})}<div class="faint" style="font-size:13px">${esc(g.n)}</div></div>`:''}
+    ${it.foto ? '' : (S.permisos.editar ? `<button type="button" class="fadd" data-b="fadd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Agregar foto</span></button>` : '')}
+    ${g?`<div class="gvlbl">${gavSVG(g, {alto:40})}<span>${esc(g.n)}</span></div>`:''}
     <div class="acts" style="flex-wrap:wrap"><button class="ok" data-b="retiro">− Retirar</button><button data-b="entrada">＋ Entrada</button></div>
-    <div class="acts" style="margin-top:8px;flex-wrap:wrap">${S.permisos.editar?'<button data-b="editar">✎ Editar</button>':''}<button data-b="hist">Historial</button>${S.permisos.admin?'<button data-b="eliminar" style="color:#C2292E">Eliminar</button>':''}</div>
+    <div class="acts" style="margin-top:8px;flex-wrap:wrap">${S.permisos.editar?'<button data-b="editar">✎ Editar</button>':''}<button data-b="hist">Historial</button>${S.permisos.config?'<button data-b="eliminar" style="color:#C2292E">Eliminar</button>':''}</div>
     <div id="hItem"></div><div class="acts"><button data-x>Cerrar</button></div>`, async (e, el) => {
     if(e.target.closest('[data-zoom]')) return verFoto(fotoUrl(it.foto));
     const b = e.target.closest('[data-b]'); if(!b) return;
     if(b.dataset.b==='retiro'){ el.remove(); formCant(it, 'retiro'); }
     if(b.dataset.b==='entrada'){ el.remove(); formCant(it, 'entrada'); }
     if(b.dataset.b==='editar'){ el.remove(); formItem(it); }
+    if(b.dataset.b==='fadd'){ const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
+      inp.onchange = async () => { const f = inp.files[0]; if(!f) return; try{ const data = await comprimirImagen(f, {max: 1024, kb: 180}); const fid = await subirFoto(data); await op({op:'editar', id: it.id, cambios:{foto: fid}}); el.remove(); toast('Foto agregada'); await refrescar(); }catch(err){ alert(err.message); } };
+      inp.click(); }
     if(b.dataset.b==='hist'){ el.querySelector('#hItem').innerHTML = '<div class="faint" style="padding:8px">Cargando…</div>'; const {movs} = await api('movs?meses=12&item='+encodeURIComponent(it.id)); el.querySelector('#hItem').innerHTML = `<div class="card" style="margin-top:10px">${movs.map(movHTML).join('') || 'Sin movimientos.'}</div>`; }
     if(b.dataset.b==='eliminar' && confirm(`¿Eliminar "${it.desc}" del inventario? Queda registrado en el historial.`)){ try{ await op({op:'eliminar', id: it.id}); el.remove(); toast('Eliminado'); await refrescar(); }catch(err){ alert(err.message); } }
   });

@@ -20,12 +20,17 @@ const COL_TURNO = {'420':'var(--t420)','421':'var(--t421)','422':'var(--t422)'};
 const TIPOS_MAIN = [['Lente','/mrb/img/pieza-lente.png'], ['Lens adapter','/mrb/img/pieza-lens-adapter.png'], ['Sensor','/mrb/img/pieza-sensor.png']];
 const OTROS_TIPOS = ['Housing', 'Serializer', 'Otro'];
 const MAPA_ORDEN = ['TL', 'TR', 'CE', 'BL', 'BR'];
+const PIEZAS_BASE = ['Lente', 'Lens adapter', 'Sensor'];
+const SIN_COD = ['Lente', 'Lens adapter'];          // en ELK no traen código: solo cantidad
+const USA_TIPOS = [['Lente', '/mrb/img/pieza-lente.png'], ['Lens adapter', '/mrb/img/pieza-lens-adapter.png'], ['Sensor', '/mrb/img/pieza-sensor.png'], ['Otro', '']];
+let STREAM = null;
 
 let REG = [], CAT = null, PER = 'sem', VISTA = 'scrap', LIN = '', YO = null, ACTIVO = null, PV = {fila:'falla', col:'linea', val:'piezas'}, OK_PREV = false;
 
 /* ---------- formulario (hoja) ---------- */
 function nuevoF(){
-  return {linea:'', modelo:'', falla:'', enfoque:'', foco:'', target:'', fotoData:'',
+  return {linea:'', modelo:'', falla:'', fallaTxt:'', enfoque:'', foco:'', target:'', fotoData:'', papeletaId:'', editKey:'',
+    usa:{'Lente':true, 'Lens adapter':true, 'Sensor':false, 'Otro':false},   // qué piezas se usan (se marcan antes de escanear)
     qty:{'Lente':1, 'Lens adapter':1, 'Sensor':1}, ser:{'Lente':[''], 'Lens adapter':[''], 'Sensor':['']},
     otro:{tipo:'Housing', qty:0, ser:[]}, sinSerie:false, just:''};
 }
@@ -41,6 +46,7 @@ function setQty(key, n){
 /* completo(): true si el registro ya tiene todo lo necesario para escanear y guardar */
 function completo(){
   if(!F.linea || !F.falla || F.falla === 'Midpointing') return false;
+  if(F.falla === 'Otro' && F.fallaTxt.trim().length < 3) return false;
   if(F.linea === 'Scorpion' && !F.modelo) return false;
   if(F.falla === 'SFR'){
     if(F.linea === 'Scorpion'){ if(!F.enfoque) return false; if(F.enfoque !== 'NF' && !F.target) return false; }
@@ -54,7 +60,8 @@ function etiquetaF(){
   const p = [F.linea]; if(F.linea === 'Scorpion' && F.modelo) p.push(F.modelo);
   if(F.falla === 'SFR' && F.linea === 'Scorpion' && F.enfoque){ p.push('SFR', F.enfoque, F.enfoque === 'NF' ? 'Mid Value' : (F.target || '…')); return p.join(' - '); }
   if(F.falla === 'SFR' && F.linea === 'Moose' && F.foco){ return ['Moose', F.foco, 'BF', F.target || '…'].join(' - '); }
-  if(F.falla) p.push(F.falla);
+  if(F.falla === 'Otro') p.push(F.fallaTxt.trim() ? 'Otro: ' + F.fallaTxt.trim() : 'Otro');
+  else if(F.falla) p.push(F.falla);
   return p.join(' - ');
 }
 function pintarForm(){
@@ -78,38 +85,63 @@ function pintarForm(){
   $('sMid').classList.toggle('hide', !(sfr && F.linea === 'Scorpion' && F.enfoque === 'NF'));
   $('etqBox').classList.toggle('hide', !F.linea);
   $('etqTxt').textContent = etiquetaF();
-  $('sPiezas').classList.toggle('hide', !ok);
+  $('fallaBox').classList.toggle('hide', F.falla !== 'Otro');
+  if($('fallaTxt').value !== F.fallaTxt) $('fallaTxt').value = F.fallaTxt;
   $('sinBox').innerHTML = CAT?.opciones?.sinSerie ? `<label class="opc"><input type="checkbox" id="sinSerie" ${F.sinSerie ? 'checked' : ''}> Sin número de serie (opcional)</label>${F.sinSerie ? `<textarea id="sinJust" rows="2" placeholder="Justificación: por qué no tiene serie (mínimo 10 letras)">${esc(F.just)}</textarea>` : ''}` : '';
+  $('shAddT').textContent = F.editKey ? 'Editar scrap' : 'Agregar scrap';
+  $('fOk').textContent = F.editKey ? 'Guardar cambios' : 'Registrar scrap';
+  $('fErr').classList.add('hide');
+  pintarOk();
+}
+/* lo que aparece al completar la línea, la falla y el enfoque/target */
+function pintarOk(){
+  const ok = completo();
+  $('sPiezas').classList.toggle('hide', !ok);
   $('sFoto').classList.toggle('hide', !ok);
   $('fOk').classList.toggle('hide', !ok);
-  $('fErr').classList.add('hide');
-  if(ok && !OK_PREV){ pintarPiezas(); setTimeout(focusPrimera, 30); }   // al completar el registro, el cursor cae en la primera pieza (Lente)
+  if(ok && !OK_PREV){
+    if(!F.editKey) F.usa = usaDefault();   // SFR: se desarma el sensor para reutilizarlo; lente y lens adapter se van a scrap
+    pintarPiezas(); setTimeout(focusPrimera, 30);   // al completar, el cursor cae en la primera pieza marcada
+  }
   OK_PREV = ok;
 }
+const usaDefault = () => ({'Lente':true, 'Lens adapter':true, 'Sensor': F.falla !== 'SFR', 'Otro':false});
+const soloCant = k => F.sinSerie || (F.linea === 'ELK' && SIN_COD.includes(k));   // ELK: lente y lens adapter no tienen código
 const cardHTML = (key, img, qty, arr) => `<div class="pc"><div class="ph"><div class="im"><img src="${img}" alt=""></div>
     <div><b>${esc(key)}</b><label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${qty}" data-qty="${esc(key)}"></label></div></div>
-    <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(arr, key, key)}</div></div>`;
+    <div class="rows">${soloCant(key) ? `<div class="hint" style="margin:0">${F.sinSerie ? 'Solo cantidad: sin número de serie.' : 'En ELK no tiene código: solo cantidad.'}</div>` : rowsHTML(arr, key, key)}</div></div>`;
+function usaHTML(){
+  return USA_TIPOS.map(([k, img]) => `<label class="uc ${F.usa[k] ? 'on' : ''}"><input type="checkbox" data-usa="${esc(k)}" ${F.usa[k] ? 'checked' : ''}>
+    ${img ? `<img src="${img}" alt="">` : '<span class="otro-ic">OTRA</span>'}<b>${k === 'Otro' ? 'Otra pieza' : esc(k)}</b></label>`).join('');
+}
 const rowsHTML = (arr, tipo, key) => arr.map((v, i) => `<div class="pr" data-row="${esc(key)}:${i}"><span class="n">${i + 1}</span>
     <input data-k="${esc(key)}" data-i="${i}" value="${esc(v)}" placeholder="Escanea o escribe" autocapitalize="characters" autocomplete="off" enterkeyhint="next" class="${v ? 'ok' : ''}" aria-label="${esc(tipo)} ${i + 1}">
     <button class="sc" type="button" data-scan="${esc(key)}" data-i="${i}" aria-label="Escanear ${esc(tipo)} ${i + 1}">${SCAN_SVG}</button></div>`).join('') || '<div class="hint" style="margin:0">Pon cuántas son arriba.</div>';
 function pintarPiezas(){
-  const otro = `<div class="pc"><div class="ph"><div class="im"><span style="font-size:11px;color:var(--ink3);font-weight:700">OTRA</span></div>
+  $('usaBox').innerHTML = usaHTML();
+  const otro = F.usa.Otro ? `<div class="pc"><div class="ph"><div class="im"><span style="font-size:11px;color:var(--ink3);font-weight:700">OTRA</span></div>
       <div><b>Otra pieza</b><div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
         <select id="otroTipo" aria-label="Tipo de otra pieza">${OTROS_TIPOS.map(x => `<option ${x === F.otro.tipo ? 'selected' : ''}>${x}</option>`).join('')}</select>
         <label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${F.otro.qty}" data-qty="otro"></label></div></div></div>
-      <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(F.otro.ser, F.otro.tipo, 'otro')}</div></div>`;
-  $('piezas').innerHTML = TIPOS_MAIN.map(([k, img]) => cardHTML(k, img, F.qty[k], F.ser[k])).join('') + otro;
-  $('fFoto').innerHTML = F.fotoData ? `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>` : '';
+      <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(F.otro.ser, F.otro.tipo, 'otro')}</div></div>` : '';
+  $('piezas').innerHTML = TIPOS_MAIN.filter(([k]) => F.usa[k]).map(([k, img]) => cardHTML(k, img, F.qty[k], F.ser[k])).join('') + otro
+    || '<div class="hint">Marca arriba qué piezas se usan.</div>';
+  $('fFoto').innerHTML = F.fotoData ? `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>`
+    : F.papeletaId ? `<div class="foto"><img src="${fotoUrl(F.papeletaId)}" alt="Papeleta actual"></div><div class="hint">Papeleta actual. Toma otra si quieres cambiarla.</div>` : '';
 }
 function piezasF(){
   const out = [];
   if(F.sinSerie){   // registro opcional: una pieza por unidad, sin serie
-    for(const k of ['Lente', 'Lens adapter', 'Sensor']) for(let i = 0; i < F.qty[k]; i++) out.push({tipo: k, serie: ''});
-    for(let i = 0; i < F.otro.qty; i++) out.push({tipo: F.otro.tipo, serie: ''});
+    for(const k of PIEZAS_BASE) if(F.usa[k]) for(let i = 0; i < F.qty[k]; i++) out.push({tipo: k, serie: ''});
+    if(F.usa.Otro) for(let i = 0; i < F.otro.qty; i++) out.push({tipo: F.otro.tipo, serie: ''});
     return out;
   }
-  for(const k of ['Lente', 'Lens adapter', 'Sensor']) F.ser[k].forEach(s => { if(s) out.push({tipo: k, serie: s}); });
-  F.otro.ser.forEach(s => { if(s) out.push({tipo: F.otro.tipo, serie: s}); });
+  for(const k of PIEZAS_BASE){
+    if(!F.usa[k]) continue;
+    if(soloCant(k)){ for(let i = 0; i < F.qty[k]; i++) out.push({tipo: k, serie: '', sinCod: true}); continue; }
+    F.ser[k].forEach(s => { if(s) out.push({tipo: k, serie: s}); });
+  }
+  if(F.usa.Otro) F.otro.ser.forEach(s => { if(s) out.push({tipo: F.otro.tipo, serie: s}); });
   return out;
 }
 const yaEsta = serie => piezasF().some(p => p.serie === serie);
@@ -143,32 +175,63 @@ async function enviar(){
   const piezas = piezasF(), fallos = [];
   if(!completo()) fallos.push('Completa la línea, la falla y el enfoque o target.');
   if(F.sinSerie && F.just.trim().length < 10) fallos.push('Escribe la justificación (mínimo 10 letras).');
-  if(!piezas.length) fallos.push('Escanea o escribe al menos una pieza.');
-  if(!F.fotoData) fallos.push('Falta la foto de la papeleta llena.');
+  if(!piezas.length) fallos.push('Marca las piezas que se usan y escanea o escribe al menos una.');
+  if(!F.fotoData && !F.papeletaId) fallos.push('Falta la foto de la papeleta llena.');
   if(fallos.length){ e.textContent = fallos.join(' '); e.classList.remove('hide'); return; }
   const b = $('fOk'); b.disabled = true;
+  const etiquetaBoton = F.editKey ? 'Guardar cambios' : 'Registrar scrap';
   try{
-    b.textContent = 'Subiendo foto…';
-    const up = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: F.fotoData})});
-    const uj = await up.json(); if(!up.ok) throw new Error(uj.error || 'No se subió la foto');
+    let papeleta = F.papeletaId;
+    if(F.fotoData){
+      b.textContent = 'Subiendo foto…';
+      const up = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: F.fotoData})});
+      const uj = await up.json(); if(!up.ok) throw new Error(uj.error || 'No se subió la foto');
+      papeleta = uj.id;
+    }
     b.textContent = 'Guardando…';
-    const {registro} = await api('registro', {method:'POST', body: JSON.stringify({linea:F.linea, modelo:F.modelo, falla:F.falla, enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta: uj.id, sinSerie: F.sinSerie, justificacion: F.just})});
-    REG.unshift(registro);
+    const cuerpo = {linea:F.linea, modelo:F.modelo, falla:F.falla, fallaTexto:F.fallaTxt.trim(), enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta, sinSerie: F.sinSerie, justificacion: F.just};
+    if(F.editKey){
+      const {registro} = await api('editar', {method:'POST', body: JSON.stringify({...cuerpo, key: F.editKey})});
+      REG = REG.map(x => x.key === F.editKey ? registro : x);
+      toast(`Cambios guardados: ${registro.etiqueta}`);
+    }else{
+      const {registro} = await api('registro', {method:'POST', body: JSON.stringify(cuerpo)});
+      REG.unshift(registro);
+      toast(`Registrado: ${registro.etiqueta} · ${piezas.length} pieza${piezas.length === 1 ? '' : 's'}`);
+      track('mrb', {ruta:'mrb/registro', n: piezas.length});
+    }
     F = nuevoF(); OK_PREV = false; pintarForm(); pintarPiezas();
-    $('shAdd').hidden = true;
-    toast(`Registrado: ${registro.etiqueta} · ${piezas.length} pieza${piezas.length === 1 ? '' : 's'}`);
-    track('mrb', {ruta:'mrb/registro', n: piezas.length});
+    pararCam(); $('shAdd').hidden = true;
     pintarTodo();
   }catch(err){ e.textContent = err.message; e.classList.remove('hide'); }
-  finally{ b.disabled = false; b.textContent = 'Registrar scrap'; }
+  finally{ b.disabled = false; b.textContent = etiquetaBoton; }
 }
-
+/* editar un registro: abre la misma hoja con lo que tenía; la papeleta se conserva si no toman una nueva */
+function abrirEditar(key){
+  const r = REG.find(x => x.key === key); if(!r) return;
+  stopEscaner();
+  F = nuevoF();
+  F.editKey = r.key; F.papeletaId = r.papeleta || '';
+  F.linea = r.linea; F.modelo = r.modelo || ''; F.falla = r.falla;
+  F.fallaTxt = r.falla === 'Otro' ? (r.fallaTexto || String(r.etiqueta || '').split(' - ').pop().replace(/^Otro:?\s*/, '')) : '';
+  F.enfoque = r.enfoque || ''; F.foco = r.foco || ''; F.target = r.target || '';
+  F.sinSerie = !!r.sinSerie; F.just = r.justificacion || '';
+  for(const k of PIEZAS_BASE){
+    const ps = r.piezas.filter(p => p.tipo === k);
+    setQty(k, ps.length); F.ser[k] = ps.map(p => p.serie || ''); F.usa[k] = ps.length > 0;
+  }
+  const otras = r.piezas.filter(p => !PIEZAS_BASE.includes(p.tipo));
+  F.usa.Otro = otras.length > 0;
+  if(otras.length){ F.otro.tipo = otras[0].tipo; setQty('otro', otras.length); F.otro.ser = otras.map(p => p.serie || ''); }
+  OK_PREV = false;
+  abrirHoja('shAdd'); pintarForm(); pintarPiezas();
+}
 /* ---------- datos del periodo ---------- */
 const enRango = (r, dias) => !dias || (Date.now() - r.t) <= dias * 864e5;
 const enPer = r => PER === 'sem' ? (r.dia >= semSel() && r.dia <= sumaDias(semSel(), 6)) : enRango(r, PER);   // PER: 'sem' = semana (desde el lunes) o días (número)
 const enLinea = r => !LIN || r.linea === LIN;
 /* vista: 'scrap' = piezas tiradas validadas de MRB; 'falla' = solo fallas SFR de las máquinas (análisis, no scrap) */
-function periodo(){ return REG.filter(r => enPer(r) && enLinea(r) && (VISTA === 'scrap' ? r.vista !== 'falla' : r.falla === 'SFR')); }
+function periodo(){ return REG.filter(r => enPer(r) && enLinea(r) && (VISTA === 'scrap' ? r.vista !== 'falla' : r.falla === 'SFR')); }   // 'falla' y 'todo' son SFR (todo = EOL + scrap)
 /* registros viejos: 'falla' solo sale en el análisis de falla; sin serie se marcan en la lista */
 async function guardarOpcion(){
   try{ const r = await api('opciones', {method:'POST', body: JSON.stringify({sinSerie: $('optSin').checked})}); CAT.opciones = r.opciones; toast('Opción guardada'); pintarTodo(); }
@@ -188,7 +251,10 @@ document.addEventListener('change', e => {
   if(e.target.id === 'impFile' && e.target.files[0]) e.target.files[0].text().then(t => { $('impTxt').value = t; });
   if(e.target.id === 'sinSerie'){ F.sinSerie = e.target.checked; pintarPiezas(); pintarForm(); }
 });
-document.addEventListener('input', e => { if(e.target.id === 'sinJust') F.just = e.target.value; });
+document.addEventListener('input', e => {
+  if(e.target.id === 'sinJust') F.just = e.target.value;
+  if(e.target.id === 'fallaTxt'){ F.fallaTxt = e.target.value; $('etqTxt').textContent = etiquetaF(); pintarOk(); }
+});
 /* periodo anterior de igual largo, para comparar la tendencia */
 function anterior(){
   if(!PER || typeof PER !== 'number') return [];
@@ -297,10 +363,20 @@ function pintarPeriodos(){
   pintarPeriodosOld();
 }
 function pintarPeriodosOld(){
-  $('vista').innerHTML = [['scrap', 'Scrap validado'], ['falla', 'Análisis de falla · SFR']].map(([k, t]) => `<button type="button" data-vista="${k}" class="${VISTA === k ? 'on' : ''}">${t}</button>`).join('');
+  $('vista').innerHTML = [['scrap', 'Scrap validado'], ['falla', 'Análisis de falla · SFR'], ['todo', 'Combinado EOL → scrap']].map(([k, t]) => `<button type="button" data-vista="${k}" class="${VISTA === k ? 'on' : ''}">${t}</button>`).join('');
     $('linF').innerHTML = '<option value="">Todas las líneas</option>' + CAT.lineas.map(l => `<option ${l === LIN ? 'selected' : ''}>${esc(l)}</option>`).join('');
 }
 function pintarKpis(lst){
+  if(VISTA === 'todo'){
+    const pz = l => l.reduce((a, r) => a + r.piezas.length, 0);
+    const eol = lst.filter(r => r.vista === 'falla'), sc = lst.filter(r => r.vista !== 'falla');
+    const pe = pz(eol), ps = pz(sc);
+    $('kpis').innerHTML = `
+      <div class="kpi"><span>Falladas por EOL</span><b>${pe}</b><small>${eol.length} registros · SFR · ${etPer()}</small></div>
+      <div class="kpi"><span>Mandadas a scrap</span><b>${ps}</b><small>${sc.length} registros de SFR</small></div>
+      <div class="kpi ${pe && ps / pe > .5 ? 'mal' : ''}"><span>Scrap contra EOL</span><b>${pe ? Math.round(ps / pe * 100) : 0}%</b><small>piezas mandadas a scrap / falladas</small></div>`;
+    return;
+  }
   if(VISTA === 'falla'){
     const pz = r => r.piezas.length, tot = lst.reduce((a, r) => a + pz(r), 0), por = l => lst.filter(r => r.linea === l).reduce((a, r) => a + pz(r), 0);
     $('kpis').innerHTML = `
@@ -321,15 +397,36 @@ function pintarKpis(lst){
     <div class="kpi"><span>De Scorpion</span><b>${piezas ? Math.round(sc / piezas * 100) : 0}%</b><small>${sc} piezas</small></div>
     <div class="kpi ${dinero ? 'mal' : ''}"><span>Dinero tirado</span><b>${money(dinero)}</b><small>Scorpion SFR: ${money(dScSfr)}</small></div>`;
 }
+/* combinado: solo las tarjetas de relación EOL → scrap, el pivote y los registros */
+const TABLERO_NORMAL = ['cTend', 'cPare', 'cMapa', 'cSem', 'cDin', 'cLin', 'cSc', 'cMo', 'cPers'];
+function pintarCombi(lst){
+  const pz = l => l.reduce((a, r) => a + r.piezas.length, 0);
+  const filas = CAT.lineas.map(l => {
+    const eol = pz(lst.filter(r => r.linea === l && r.vista === 'falla')), sc = pz(lst.filter(r => r.linea === l && r.vista !== 'falla'));
+    return {l, eol, sc};
+  }).filter(f => f.eol || f.sc);
+  const tot = filas.reduce((a, f) => ({eol: a.eol + f.eol, sc: a.sc + f.sc}), {eol: 0, sc: 0});
+  $('cCombi').innerHTML = `<h3>Falladas por EOL → mandadas a scrap</h3>
+    <div class="sub">Por línea: piezas de SFR que salieron fallando en EOL y las que al final se mandaron a scrap${LIN ? ' · ' + esc(LIN) : ''}</div>
+    ${filas.length ? `<div class="tbl"><table><tr><th>Línea</th><th class="n">Falladas EOL</th><th class="n">Mandadas a scrap</th><th class="n">Scrap / EOL</th></tr>
+      ${filas.map(f => `<tr><td>${esc(f.l)}</td><td class="n">${f.eol}</td><td class="n">${f.sc}</td><td class="n"><b>${f.eol ? Math.round(f.sc / f.eol * 100) + '%' : '—'}</b></td></tr>`).join('')}
+      <tr class="tot"><td>Total</td><td class="n">${tot.eol}</td><td class="n">${tot.sc}</td><td class="n">${tot.eol ? Math.round(tot.sc / tot.eol * 100) + '%' : '—'}</td></tr></table></div>`
+      : '<div class="hint">Sin fallas SFR en este periodo.</div>'}
+    <div class="hint">Falladas EOL = registros importados de falla. Mandadas a scrap = registros capturados o importados como scrap. Más de 100 % significa que llegaron más piezas a scrap de las que se registraron como falla.</div>`;
+}
 function pintarTablero(){
   const lst = periodo();
+  const combi = VISTA === 'todo';
+  TABLERO_NORMAL.forEach(id => { const sec = $(id).closest('section'); sec.style.display = combi ? 'none' : ''; });
+  $('cCombi').style.display = combi ? '' : 'none';
   pintarPeriodos(); pintarKpis(lst);
   if(!lst.length){
-    ['cTend', 'cPare', 'cMapa', 'cSem', 'cDin', 'cLin', 'cSc', 'cMo', 'cPers'].forEach(id => $(id).innerHTML = '<div class="hint">Sin scrap registrado en este periodo.</div>');
+    ['cCombi', ...TABLERO_NORMAL].forEach(id => $(id).innerHTML = '<div class="hint">Sin scrap registrado en este periodo.</div>');
     $('cReg').innerHTML = '<div class="hint">Todavía no hay registros. Toca <b>＋ Agregar scrap</b> para el primero.</div>';
     $('cPiv').innerHTML = '';
     return;
   }
+  if(combi){ pintarCombi(lst); pintarRegistros(lst); pintarPivote(lst); return; }
   const sem = semanal(lst);
   semSel(); const fin = sumaDias(SEMSEL, 6);
   const cab = PER === 'sem' ? `<button type="button" data-semsel="-7" aria-label="Semana anterior">‹</button><b>${SEM(SEMSEL)} · ${+SEMSEL.slice(8)}/${+SEMSEL.slice(5, 7)} al ${+fin.slice(8)}/${+fin.slice(5, 7)}</b><button type="button" data-semsel="7" aria-label="Semana siguiente">›</button>` : `<b>${etPer()}</b>`;
@@ -393,9 +490,9 @@ function pintarPivote(lst){
 
 /* ---------- registros ---------- */
 function regHTML(r){
-  const borrar = YO && (YO.adm || (YO.num === r.num && Date.now() - r.t < 864e5));
+  const editar = YO && (YO.adm || (YO.num === r.num && Date.now() - r.t < 864e5));
   return `<div class="reg"><img loading="lazy" src="${fotoUrl(r.papeleta)}" alt="Papeleta" data-zoom="${esc(r.papeleta)}">
-    <div><div class="h"><span class="tchip" style="--c:${COL_TURNO[r.turno] || 'var(--ink3)'}">Turno ${esc(r.turno)}</span><span>${new Date(r.t - 6 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</span><span>${esc(r.nombre)}</span>${r.dinero ? `<span>${money(r.dinero)}</span>` : ''}${borrar ? `<button class="del" data-del="${esc(r.key)}">Borrar</button>` : ''}</div>
+    <div><div class="h"><span class="tchip" style="--c:${COL_TURNO[r.turno] || 'var(--ink3)'}">Turno ${esc(r.turno)}</span><span>${new Date(r.t - 6 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</span><span>${esc(r.nombre)}</span>${r.dinero ? `<span>${money(r.dinero)}</span>` : ''}${editar ? `<button class="ed" data-edit="${esc(r.key)}">Editar</button>` : ''}</div>
     <b class="m">${esc(r.etiqueta || r.falla)}</b>
     <div class="pzs">${r.piezas.map(p => `<span>${esc(p.tipo)} <em>${esc(p.serie)}</em></span>`).join('')}</div></div></div>`;
 }
@@ -421,9 +518,36 @@ function bajarExcel(){
   a.click();
 }
 
+/* ---------- foto de la papeleta: cámara dentro de la hoja (medio tamaño), galería como respaldo ---------- */
+async function abrirCam(){
+  if(!navigator.mediaDevices?.getUserMedia){ $('camIn').click(); return; }
+  try{
+    STREAM = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}}, audio:false});
+    $('camVid').srcObject = STREAM; $('camBox').classList.remove('hide'); $('fBtns').classList.add('hide');
+  }catch(err){ toast('No se pudo abrir la cámara. Revisa el permiso o usa Galería.'); }
+}
+function pararCam(){
+  if(STREAM){ STREAM.getTracks().forEach(t => t.stop()); STREAM = null; }
+  const v = $('camVid'); if(v) v.srcObject = null;
+  $('camBox')?.classList.add('hide'); $('fBtns')?.classList.remove('hide');
+}
+async function capturarCam(){
+  const v = $('camVid'); if(!v || !v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92));
+  pararCam();
+  try{ F.fotoData = await comprimirImagen(new File([blob], 'papeleta.jpg', {type: 'image/jpeg'}), {max: 1400, kb: 260}); F.papeletaId = ''; pintarPiezas(); }
+  catch(err){ toast('No se pudo leer la foto'); }
+}
+
 /* ---------- hojas ---------- */
 function abrirHoja(id){ $(id).hidden = false; }
-function cerrarHoja(id){ $(id).hidden = true; if(ACTIVO){ ACTIVO.parar(); ACTIVO = null; } }
+function cerrarHoja(id){
+  $(id).hidden = true; stopEscaner(); pararCam();
+  if(id === 'shAdd' && F.editKey){ F = nuevoF(); OK_PREV = false; pintarForm(); pintarPiezas(); }
+}
+function stopEscaner(){ if(ACTIVO){ ACTIVO.parar(); ACTIVO = null; } }
 
 function pintarTodo(){ pintarTablero(); }
 async function cargar(){
@@ -437,7 +561,7 @@ document.addEventListener('click', async e => {
   const t = e.target, g = s => t.closest(s); let x;
   if(x = g('[data-cerrar]')){ cerrarHoja(x.dataset.cerrar); return; }
   if(t.classList && t.classList.contains('sheet')){ cerrarHoja(t.id); return; }
-  if(g('#fabAdd')){ abrirHoja('shAdd'); return; }
+  if(g('#fabAdd')){ if(F.editKey){ F = nuevoF(); OK_PREV = false; pintarForm(); pintarPiezas(); } abrirHoja('shAdd'); return; }
   if(g('#btnComo')){ abrirHoja('shComo'); return; }
   if(g('#btnRef')){ const b = g('#btnRef'); b.disabled = true; try{ await cargar(); toast('Tablero actualizado'); }catch(err){ toast(err.message); } finally{ b.disabled = false; } return; }
   if(g('#btnXls')){ bajarExcel(); return; }
@@ -455,17 +579,20 @@ document.addEventListener('click', async e => {
   if(x = g('[data-foco]')){ F.foco = x.dataset.foco; F.target = ''; pintarForm(); return; }
   if(x = g('[data-target]')){ F.target = x.dataset.target; pintarForm(); return; }
   if(x = g('[data-scan]')){ abrirEscaner(x.dataset.scan, +x.dataset.i); return; }
-  if(x = g('[data-foto]')){ $(x.dataset.foto === 'cam' ? 'camIn' : 'libIn').click(); return; }
-  if(g('#fQuitar')){ F.fotoData = ''; pintarPiezas(); return; }
+  if(x = g('[data-foto]')){ if(x.dataset.foto === 'cam') abrirCam(); else $('libIn').click(); return; }
+  if(g('#camCap')) return capturarCam();
+  if(g('#camNo')){ pararCam(); return; }
+  if(g('#fQuitar')){ F.fotoData = ''; F.papeletaId = ''; pintarPiezas(); return; }
+  if(x = g('[data-edit]')) return abrirEditar(x.dataset.edit);
   if(g('#fOk')) return enviar();
   if(x = g('[data-zoom]')){ const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);display:grid;place-items:center;padding:16px'; d.innerHTML = `<img src="${fotoUrl(x.dataset.zoom)}" style="max-width:100%;max-height:100%;border-radius:10px">`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
-  if(x = g('[data-del]')){ if(!confirm('¿Borrar este registro de scrap?')) return; try{ await api('borrar', {method:'POST', body: JSON.stringify({key: x.dataset.del})}); REG = REG.filter(r => r.key !== x.dataset.del); toast('Borrado'); pintarTodo(); }catch(err){ alert(err.message); } return; }
   if(x = g('[data-dia]')) return tip(e, x.dataset.dia);
 });
 document.addEventListener('change', e => {
   const s = e.target.closest('[data-pv]'); if(s){ PV[s.dataset.pv] = s.value; pintarPivote(periodo()); return; }
   if(e.target.id === 'linF'){ LIN = e.target.value; pintarTodo(); return; }
   if(e.target.id === 'otroTipo'){ F.otro.tipo = e.target.value; pintarPiezas(); return; }
+  if(e.target.dataset && e.target.dataset.usa){ F.usa[e.target.dataset.usa] = e.target.checked; pintarPiezas(); pintarOk(); return; }
   if(e.target.dataset && e.target.dataset.qty){ setQty(e.target.dataset.qty, e.target.value); pintarPiezas(); return; }
 });
 document.addEventListener('input', e => {
@@ -477,7 +604,7 @@ document.addEventListener('keydown', e => {
 });
 ['camIn', 'libIn'].forEach(id => $(id).addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-  try{ F.fotoData = await comprimirImagen(f, {max: 1400, kb: 260}); pintarPiezas(); }catch(err){ toast('No se pudo leer la foto'); }
+  try{ F.fotoData = await comprimirImagen(f, {max: 1400, kb: 260}); F.papeletaId = ''; pintarPiezas(); }catch(err){ toast('No se pudo leer la foto'); }
 }));
 let tipEl = null;
 function tip(e, d){

@@ -7,10 +7,11 @@
      → falla (SFR, 131/161/162, Lente rayado, Sensor comunicación, DELO curado, Midpointing, Blemish, Otro)
      → si SFR: Scorpion = enfoque NF (solo Mid Value) o FF / IF (TL, TR, BL, BR, CE);
                Moose = foco RGB o NRG → BF → target (TL, TR, BL, BR, CE)
-     → piezas escaneadas (lente, lens adapter, sensor; opcional cada una) y foto de la papeleta (obligatoria).
+     → piezas que se usan (lente, lens adapter, sensor, otro: se marcan antes de escanear), escaneadas; en ELK lente y lens adapter
+       van solo por cantidad (sin código). Falla "Otro" lleva el texto. Foto de la papeleta (obligatoria).
    Midpointing NO se registra: es mal centrado, no Active Alignment.
    Turno (hora de la planta, UTC-6): 420 = L–J 6:00–18:00 · 421 = L–J 18:00–6:00 · 422 = V–D, día y noche.
-   Permisos: registrar y ver = cualquiera con cuenta · borrar = el autor en las primeras 24 h, o el admin. */
+   Permisos: registrar y ver = cualquiera con cuenta · editar = el autor en las primeras 24 h, o el admin (no se borra: se corrige). */
 import { getStore } from "@netlify/blobs";
 import type { Sesion } from "./auth.mts";
 import { store } from "./entorno.mts";
@@ -51,9 +52,11 @@ export function validar(d: any): { ok: true; v: any } | { ok: false; error: stri
   if (!LINEAS.includes(linea)) return { ok: false, error: "Elige la línea (Moose, Scorpion, ELK, Gecko, Infurrow o Badger)." };
   if (!FALLAS.includes(falla)) return { ok: false, error: "Elige la falla." };
   if (falla === "Midpointing") return { ok: false, error: "La falla de Midpoint es por mal centrado, no por Active Alignment." };
+  const fallaTexto = falla === "Otro" ? txt(d.fallaTexto, 80) : "";
+  if (falla === "Otro" && fallaTexto.length < 3) return { ok: false, error: "Escribe cuál es la falla (mínimo 3 letras)." };
   const sub = txt(d.modelo, 10);
   if (SUBMODELOS[linea] && !SUBMODELOS[linea].includes(sub)) return { ok: false, error: `Elige el modelo de ${linea}.` };
-  const v: any = { linea, modelo: SUBMODELOS[linea] ? sub : "", falla, enfoque: "", foco: "", target: "", etiqueta: "" };
+  const v: any = { linea, modelo: SUBMODELOS[linea] ? sub : "", falla, fallaTexto, enfoque: "", foco: "", target: "", etiqueta: "" };
   const partes: string[] = [linea];
   if (v.modelo) partes.push(v.modelo);
   if (falla === "SFR" && linea === "Scorpion") {
@@ -70,10 +73,29 @@ export function validar(d: any): { ok: true; v: any } | { ok: false; error: stri
     v.foco = foco; v.target = t;
     partes.splice(0, partes.length, "Moose", foco, "BF", t);
   } else {
-    partes.push(falla);
+    partes.push(falla === "Otro" ? `Otro: ${fallaTexto}` : falla);
   }
   v.etiqueta = partes.join(" - ");
   return { ok: true, v };
+}
+
+/* piezas: con serie (escaneada) o, en ELK, lente y lens adapter sin código (solo cantidad, sinCod).
+   Una pieza sin serie y sin sinCod se descarta. */
+const SIN_COD_OK = ["Lente", "Lens adapter"];
+function piezasDe(d: any, linea: string, sin: boolean) {
+  const lista = Array.isArray(d.piezas) ? d.piezas.slice(0, 100) : [];
+  if (sin) return lista.map((p: any) => ({ tipo: TIPOS_PIEZA.includes(p?.tipo) ? p.tipo : "Otro", serie: "" }));
+  return lista.map((p: any) => ({ tipo: TIPOS_PIEZA.includes(p?.tipo) ? p.tipo : "Otro", serie: txt(p?.serie, 80), sinCod: linea === "ELK" && p?.sinCod === true && SIN_COD_OK.includes(p?.tipo) }))
+    .filter((p: any) => p.serie || p.sinCod);
+}
+/* lo que se puede cambiar de un registro (linea, falla, piezas…): valida y arma el registro sin tocar la fecha, la persona ni el turno */
+function armar(d: any, base: any) {
+  const v = validar(d);
+  if (!v.ok) return v;
+  const sin = d.sinSerie === true;
+  const just = txt(d.justificacion, 300);
+  const piezas = piezasDe(d, v.v.linea, sin);
+  return { ok: true as const, v: v.v, sin, just, piezas };
 }
 
 export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolean): Promise<Response> {
@@ -82,17 +104,11 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
   try {
     if (a === "registro" && M === "POST") {
       const d = await body();
-      const v = validar(d);
-      if (!v.ok) return err(v.error);
-      const sin = d.sinSerie === true;
-      const just = txt(d.justificacion, 300);
+      const a1 = armar(d, null);
+      if (!a1.ok) return err(a1.error);
+      const { v, sin, just, piezas } = a1;
       if (sin && !(await opciones()).sinSerie) return err("El registro sin serie no está activado (lo activa el administrador en Configuración).", 403);
       if (sin && just.length < 10) return err("Escribe la justificación del registro sin serie (mínimo 10 letras).");
-      const piezas = sin
-        ? (Array.isArray(d.piezas) ? d.piezas : []).slice(0, 100).map((p: any) => ({ tipo: TIPOS_PIEZA.includes(p?.tipo) ? p.tipo : "Otro", serie: "" }))
-        : (Array.isArray(d.piezas) ? d.piezas : []).slice(0, 100)
-          .map((p: any) => ({ tipo: TIPOS_PIEZA.includes(p?.tipo) ? p.tipo : "Otro", serie: txt(p?.serie, 80) }))
-          .filter((p: any) => p.serie);
       if (!piezas.length) return err(sin ? "Indica cuántas piezas son." : "Escanea al menos una pieza.");
       const papeleta = txt(d.papeleta, 60).replace(/[^\w-]/g, "");
       if (!papeleta) return err("Falta la foto de la papeleta llena.");
@@ -100,7 +116,7 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
       const pr = await precios();
       const dinero = Math.round(piezas.reduce((acc: number, p: any) => acc + (pr[p.tipo] || 0), 0) * 100) / 100;
       const key = `r/${mesDe(t)}/${t.toString(36)}-${rid()}`;
-      const r = { key, t, fecha: new Date(t).toISOString(), dia, turno, num: s.num, nombre: s.nombre, ...v.v, piezas, dinero, papeleta,
+      const r = { key, t, fecha: new Date(t).toISOString(), dia, turno, num: s.num, nombre: s.nombre, ...v, piezas, dinero, papeleta,
                   sinSerie: sin, justificacion: sin ? just : "", vista: "scrap", origen: "captura" };
       await st().setJSON(key, r);
       return json({ ok: true, registro: r }, 201);
@@ -166,13 +182,26 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
       return json({ ok: true, nuevos, actualizados, errores });
     }
     if (a === "turno" && M === "GET") return json(turnoDe(Date.now()));
-    if (a === "borrar" && M === "POST") {
-      const { key } = await body();
-      const r = (await st().get(txt(key, 120), { type: "json" })) as any;
-      if (!r) return err("No existe.", 404);
-      if (!admin && !(r.num === s.num && Date.now() - r.t < 864e5)) return err("Solo quien lo registró (en las primeras 24 h) o el administrador pueden borrarlo.", 403);
-      await st().delete(r.key);
-      return json({ ok: true });
+    /* editar: el autor (primeras 24 h) o el admin corrigen un registro. No se borra: se corrige.
+       Se conservan la fecha, el turno, la persona que lo registró y el origen. La papeleta cambia solo si mandan una nueva. */
+    if (a === "editar" && M === "POST") {
+      const d = await body();
+      const previo = (await st().get(txt(d.key, 120), { type: "json" })) as any;
+      if (!previo) return err("No existe.", 404);
+      if (!admin && !(previo.num === s.num && Date.now() - previo.t < 864e5)) return err("Solo quien lo registró (en las primeras 24 h) o el administrador pueden editarlo.", 403);
+      const a1 = armar(d, previo);
+      if (!a1.ok) return err(a1.error);
+      const { v, sin, just, piezas } = a1;
+      if (sin && !(await opciones()).sinSerie) return err("El registro sin serie no está activado (lo activa el administrador en Configuración).", 403);
+      if (sin && just.length < 10) return err("Escribe la justificación del registro sin serie (mínimo 10 letras).");
+      if (!piezas.length) return err(sin ? "Indica cuántas piezas son." : "Escanea al menos una pieza.");
+      const nueva = txt(d.papeleta, 60).replace(/[^\w-]/g, "");
+      const pr = await precios();
+      const dinero = Math.round(piezas.reduce((acc: number, p: any) => acc + (pr[p.tipo] || 0), 0) * 100) / 100;
+      const r = { ...previo, ...v, piezas, dinero, papeleta: nueva || previo.papeleta, sinSerie: sin, justificacion: sin ? just : "",
+                  editado: { t: Date.now(), num: s.num, nombre: s.nombre } };
+      await st().setJSON(previo.key, r);
+      return json({ ok: true, registro: r });
     }
     return err("Ruta no encontrada.", 404);
   } catch (e: any) { return err(e?.message || "Error"); }

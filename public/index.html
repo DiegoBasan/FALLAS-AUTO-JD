@@ -180,7 +180,7 @@ async function widgetCont(){
   $('wCont').innerHTML = `<div class="sub" style="margin:0 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Puntas Gecko · buenas</div>
     <div class="cnt">${PUNTAS.map(([k, n]) => `<div><span>${esc(n)}</span><b class="ok">${(p[k] || {}).b || 0}</b></div>`).join('')}</div>
     <div class="sub" style="margin:10px 0 6px;font-size:11.5px;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.04em">Interposers · buenos / malos</div>
-    <div class="cnt">${INTER.map(([k, n]) => `<div><span>${esc(n)}</span><b><span class="ok" style="font-size:20px;display:inline;color:inherit">${(i[k] || {}).b || 0}</span> <span class="ko" style="font-size:14px;display:inline">/ ${(i[k] || {}).m || 0}</span></b></div>`).join('')}</div>`;
+    <div class="cnt">${INTER.map(([k, n]) => `<div><span>${esc(n)}</span><b><span class="ok" style="font-size:20px;display:inline;color:inherit">${(i[k] || {}).b || 0}</span> <span class="ko" style="font-size:14px;display:inline">/ ${(i[k] || {}).m || 0}</span></b>${(i[k] || {}).r ? `<small class="rep" style="display:block;color:#C98A00;font-weight:800">${(i[k]).r} en reparación</small>` : ''}</div>`).join('')}</div>`;
 }
 
 /* ---------- MRB: esta semana, 3 meses, tendencia de fallas ---------- */
@@ -189,8 +189,10 @@ function miniBarras(datos){
   return `<svg class="mini-bars" viewBox="0 0 ${W} ${H + 14}" role="img" aria-label="Piezas por semana">${datos.map((d, i) => {
     const h = d.v / tope * (H - 6);
     return `<rect x="${4 + i * bw + 2}" y="${H - h}" width="${bw - 4}" height="${Math.max(h, d.v ? 2 : 0)}" rx="2" fill="var(--mrb,#E5484D)" opacity="${i === n - 1 ? 1 : .55}"><title>${esc(d.k)}: ${d.v}</title></rect>`;
-  }).join('')}<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/></svg><div class="hint" style="margin:2px 0 0">Piezas por semana · 13 semanas (la de la derecha es esta semana)</div>`;
+  }).join('')}${datos.map((d, i) => `<text x="${4 + i * bw + (bw - 4) / 2 + 2}" y="${H + 11}" text-anchor="middle" font-size="8.5" fill="var(--ink3)">WK${semanaNum(d.k)}</text>`).join('')}<line x1="0" x2="${W}" y1="${H}" y2="${H}" stroke="var(--line)"/></svg><div class="hint" style="margin:2px 0 0">Piezas por semana · 13 semanas (la de la derecha es esta semana)</div>`;
 }
+/* número de semana ISO del lunes dado (AAAA-MM-DD) */
+const semanaNum = k => { const t = new Date(k + 'T00:00:00Z'); const dn = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - dn + 3); const jue1 = new Date(Date.UTC(t.getUTCFullYear(), 0, 4)); return 1 + Math.round(((t - jue1) / DIA - 3 + ((jue1.getUTCDay() + 6) % 7)) / 7); };
 const semanaKey = t => { const d = new Date(t - 6 * 3600e3); const dn = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - dn); return d.toISOString().slice(0, 10); };
 async function widgetMrb(){
   const r = await api('mrb/registros?meses=3');

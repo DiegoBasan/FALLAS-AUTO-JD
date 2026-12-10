@@ -96,6 +96,19 @@ svg.trend .hit:hover{fill:rgba(127,127,127,.08)}
 .tchip{display:inline-flex;align-items:center;gap:5px;font-weight:800;color:var(--ink)}
 .tchip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
 .del{border:0;background:none;color:var(--bad);font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:0}
+.usa{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 8px}
+.uc{position:relative;display:grid;justify-items:center;gap:4px;padding:8px 4px 7px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;font-size:11.5px;font-weight:700;color:var(--ink2);min-width:0}
+.uc input{position:absolute;top:6px;right:6px;width:18px;height:18px;margin:0;accent-color:var(--mrb)}
+.uc img{width:40px;height:40px;object-fit:contain}
+.uc b{font-size:11.5px;line-height:1.15;text-align:center;color:var(--ink)}
+.uc .otro-ic{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:var(--surface);font-size:10.5px;font-weight:800;color:var(--ink3)}
+.uc.on{border-color:var(--mrb);background:color-mix(in srgb,var(--mrb) 9%,var(--bg))}
+.txt{display:block;width:100%;height:44px;margin-top:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:inherit;font:inherit;font-size:16px;padding:0 12px}
+.camb{position:relative;width:100%;max-width:360px;height:240px;border-radius:14px;overflow:hidden;background:#000;margin:6px 0}
+.camb video{width:100%;height:100%;object-fit:cover;display:block}
+.camb-b{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;justify-content:center}
+.camb-b .btn{background:var(--surface);color:var(--ink)}
+.ed{border:0;background:none;color:var(--mrb);font:inherit;font-size:12px;font-weight:700;cursor:pointer;padding:0}
 .scroll{max-height:340px;overflow:auto;padding-right:4px}
 .tbl{overflow-x:auto}.tbl table{width:100%;border-collapse:collapse;font-size:12.5px}.tbl td,.tbl th{padding:5px 6px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}.tbl th{border-top:0;color:var(--ink2);font-size:11px;text-transform:uppercase;letter-spacing:.04em}.tbl td.n{text-align:right;font-variant-numeric:tabular-nums}.tbl tr.tot td{font-weight:800}
 .pvt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
@@ -185,6 +198,7 @@ svg.trend .hit:hover{fill:rgba(127,127,127,.08)}
   <section class="card" id="cMo"></section>
 
   <section class="card" id="cPers"></section>
+  <section class="card s2" id="cCombi" style="display:none"></section>
   <section class="card s2" id="cReg"></section>
 
   <section class="card s3" id="cPiv"></section>
@@ -196,12 +210,13 @@ svg.trend .hit:hover{fill:rgba(127,127,127,.08)}
 <!-- hoja: agregar scrap -->
 <div class="sheet" id="shAdd" hidden>
   <div class="pp" role="dialog" aria-label="Agregar scrap">
-    <div class="hd"><h2>Agregar scrap</h2><button class="x" type="button" data-cerrar="shAdd" aria-label="Cerrar">×</button></div>
+    <div class="hd"><h2 id="shAddT">Agregar scrap</h2><button class="x" type="button" data-cerrar="shAdd" aria-label="Cerrar">×</button></div>
     <div class="cam-hero"><img src="/mrb/img/camara-armada.png" alt="Cámara armada"><div><h3>¿Qué se va a scrap?</h3><div class="hint" style="margin:0">Elige en orden. Cada paso aparece cuando lo necesitas.</div></div></div>
 
     <div class="step"><span class="lbl">Línea</span><div class="chips" id="cLinea"></div></div>
     <div class="step hide" id="sModelo"><span class="lbl">Modelo</span><div class="chips" id="cModelo"></div></div>
-    <div class="step hide" id="sFalla"><span class="lbl">Falla</span><div class="chips" id="cFalla"></div></div>
+    <div class="step hide" id="sFalla"><span class="lbl">Falla</span><div class="chips" id="cFalla"></div>
+      <div class="hide" id="fallaBox"><input id="fallaTxt" class="txt" type="text" maxlength="80" autocomplete="off" placeholder="Escribe cuál es la falla" aria-label="Falla"></div></div>
     <div class="aviso hide" id="avMid">La falla de Midpoint es por mal centrado, no por Active Alignment. Esta falla no se registra aquí.</div>
 
     <div class="step hide" id="sEnfoque"><span class="lbl">Enfoque</span><div class="chips" id="cEnfoque"></div></div>
@@ -215,13 +230,16 @@ svg.trend .hit:hover{fill:rgba(127,127,127,.08)}
     <div class="step hide" id="sPiezas">
       <span class="lbl">Piezas <span style="text-transform:none;letter-spacing:0;font-weight:600">· cuántas son de cada una; escanea o escribe, <b>Enter</b> pasa a la siguiente</span></span>
       <div id="sinBox"></div>
+      <div class="usa" id="usaBox" aria-label="Piezas que se usan"></div>
       <div class="piezas" id="piezas"></div>
       <div class="hint">Puedes escanear código de barras, QR o DataMatrix. No hace falta que sean las tres piezas: con una basta.</div>
     </div>
 
     <div class="step hide" id="sFoto">
       <span class="lbl">Foto de la papeleta llena</span>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" type="button" data-foto="cam">📷 Tomar foto</button><button class="btn" type="button" data-foto="lib">🖼 Galería</button></div>
+      <div class="camb hide" id="camBox"><video id="camVid" playsinline muted autoplay></video>
+        <div class="camb-b"><button class="btn cam" type="button" id="camCap">📸 Tomar foto</button><button class="btn" type="button" id="camNo">Cancelar</button></div></div>
+      <div id="fBtns" style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn cam" type="button" data-foto="cam">📷 Tomar foto</button><button class="btn" type="button" data-foto="lib">🖼 Galería</button></div>
       <div id="fFoto"></div>
     </div>
 

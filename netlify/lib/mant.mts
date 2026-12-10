@@ -1,5 +1,5 @@
 /* Mantenimientos por estación: checklist (pasos, notas y fotos) que hace ingeniería, la gente lo sigue y lo marca,
-   y al terminar queda la fecha del último mantenimiento y la de la etiqueta (vence al mes). También el último backup.
+   al terminar queda la fecha del último mantenimiento (no cambia la etiqueta, que se pone aparte). También el último backup, con fecha elegida.
    Todo bajo /api/mant/*. Blobs "mant" (con "-prueba" fuera de producción, ver entorno.mts):
      est/<id>      → { checklist:{bloques, act, por}, ultimo:{t, num, nombre, hechos, total, nota}, etiqueta (t de vencimiento), backup:{t, num, nombre} }
      h/<id>/<t36>  → historial { tipo: mant | backup | checklist, t, num, nombre, ... }
@@ -19,7 +19,6 @@ const st = () => store("mant");
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const err = (m: string, s = 400) => json({ error: m }, s);
 const txt = (v: unknown, max = 300) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, max);
-const unMes = (t: number) => { const d = new Date(t); d.setUTCMonth(d.getUTCMonth() + 1); return d.getTime(); };
 
 /* rutina base de mantenimiento Gecko (de Diego): aplica a todas las de Gecko menos cartridge y gasket.
    Se muestra mientras nadie haya guardado un checklist propio; al guardar, se reemplaza. */
@@ -81,18 +80,23 @@ export async function mant(req: Request, ruta: string[], s: Sesion, admin: boole
       const d = await leer(id), total = (d.checklist?.bloques || []).filter((x: any) => x.t === "paso").length;
       const hechos = Math.max(0, Math.min(total, Math.round(Number(b.hechos) || 0)));
       const t = Date.now();
+      /* terminar el mantenimiento NO cambia la etiqueta: esa fecha se pone aparte, cuando se cambia la etiqueta física (una vez al mes) */
       d.ultimo = { t, num: s.num, nombre: s.nombre, hechos, total, nota: txt(b.nota, 500) };
-      d.etiqueta = unMes(t);   // la etiqueta de mantenimiento vence al mes
       await st().setJSON(`est/${id}`, d);
-      await historial(id, "mant", { hechos, total, nota: d.ultimo.nota, etiqueta: d.etiqueta }, s);
-      return json({ ok: true, ultimo: d.ultimo, etiqueta: d.etiqueta });
+      await historial(id, "mant", { hechos, total, nota: d.ultimo.nota }, s);
+      return json({ ok: true, ultimo: d.ultimo, etiqueta: d.etiqueta || null });
     }
     if (a === "backup" && M === "POST") {
       const b = await body();
-      const d = await leer(id), t = Date.now();
-      d.backup = { t, num: s.num, nombre: s.nombre, nota: txt(b.nota, 300) };
+      /* el backup puede ser de hoy o de una fecha pasada (cuando se hizo y no se registró a tiempo) */
+      const f = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.fecha || ""));
+      const t = f ? Date.UTC(+f[1], +f[2] - 1, +f[3], 18) : Date.now();   // mediodía de la planta
+      if (f && (Number.isNaN(t) || t > Date.now() + 864e5)) return err("La fecha del backup no puede ser futura.");
+      if (f && t < Date.UTC(2015, 0, 1)) return err("Revisa la fecha del backup.");
+      const d = await leer(id);
+      d.backup = { t, num: s.num, nombre: s.nombre, nota: txt(b.nota, 300), fecha: f ? String(b.fecha) : "" };
       await st().setJSON(`est/${id}`, d);
-      await historial(id, "backup", { nota: d.backup.nota }, s);
+      await historial(id, "backup", { nota: d.backup.nota, fecha: d.backup.fecha }, s);
       return json({ ok: true, backup: d.backup });
     }
     if (a === "etiqueta" && M === "POST") {   // la fecha que dice la etiqueta (cualquiera con cuenta de técnico o más)

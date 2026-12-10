@@ -63,7 +63,9 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
   .d-izq{display:flex;flex-direction:column;gap:12px;grid-area:izq;min-width:0}
   .d-side{display:flex;flex-direction:column;gap:12px;grid-area:side;position:sticky;top:64px}
   .d-acc,.d-lista,.ipc,.d-mov{order:0}
-  .d-lista .lst{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .d-lista .lst{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+  .lst{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+  .d-lista .it{padding:10px}
   .d-acc .acc{grid-template-columns:repeat(3,minmax(0,1fr))}
   .d-izq .card.d-acc{padding:12px 14px}
   .d-side .ipg{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -87,6 +89,7 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .it{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px;cursor:pointer}
 .it .ar{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,transparent);color:var(--c)}
 .it .ar svg{width:22px;height:22px}
+.it small svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px;display:inline-block}
 .it b{display:block;font-size:15px;line-height:1.3} .it small{display:block;color:var(--ink2);font-size:12.5px;margin-top:2px}
 .it .pn{font:700 12.5px ui-monospace,Menlo,monospace;color:var(--ink2)}
 .it .q2{text-align:right} .it .q2 b{font-size:22px;letter-spacing:-.5px} .it .q2 span{font-size:11.5px;color:var(--ink3)}
@@ -170,6 +173,7 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .ipg b{font-size:14.5px}
 .ipn{display:flex;gap:10px}
 .ipn i{font-style:normal;font-weight:800;font-size:19px;letter-spacing:-.3px;line-height:1}
+.ipn i.rep{color:#C98A00}.ipn i.rep small{color:#C98A00}
 .ipn i small{display:block;font-size:10.5px;font-weight:600;letter-spacing:0;color:var(--ink2);margin-top:2px}
 .ipn .ok{color:#17744D}.ipn .ko{color:#C2292E}
 :root[data-theme="dark"] .ipn .ok{color:#4cc27f}:root[data-theme="dark"] .ipn .ko{color:#ff7a7d}
@@ -191,6 +195,9 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .ipconf{margin-top:8px;display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--surface2)}
 .qchips{display:flex;gap:6px}.qchips button{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}
 .ipconf .acts{display:flex;gap:8px}.ipconf .acts button{flex:1;height:46px;border-radius:14px!important;font-size:15px}
+.fadd{width:100%;margin:6px 0 8px;height:54px;border-radius:16px;border:1.5px dashed var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+.fadd svg{width:22px;height:22px}
+.gvlbl{display:flex;align-items:center;gap:10px;margin:4px 0 6px;color:var(--ink3);font-size:13px}.gvlbl svg{height:40px;width:auto}
 </style></head><body><main>
 <div class="top"><h1>Inventario</h1><button class="round" id="btnCfg" data-bar hidden title="Configuración" aria-label="Configuración"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="round" data-theme-toggle data-bar></button></div>
 <nav class="seg" id="seg">
@@ -202,3 +209,4 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 </main>
 <script type="module" src="app.js"></script>
 </body></html>
+
