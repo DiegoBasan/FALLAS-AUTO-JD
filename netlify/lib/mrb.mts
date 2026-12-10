@@ -16,6 +16,8 @@ import type { Sesion } from "./auth.mts";
 import { store } from "./entorno.mts";
 
 const st = () => store("mrb");
+/* precios: los de código son el respaldo; el admin los cambia (registro "precios" en el almacén mrb) */
+const precios = async (): Promise<Record<string, number>> => ({ ...PRECIO, ...((await st().get("precios", { type: "json" })) as any || {}) });
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const err = (m: string, s = 400) => json({ error: m }, s);
 const txt = (v: unknown, max = 300) => String(v ?? "").replace(/\u0000/g, "").trim().slice(0, max);
@@ -87,7 +89,8 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
       const papeleta = txt(d.papeleta, 60).replace(/[^\w-]/g, "");
       if (!papeleta) return err("Falta la foto de la papeleta llena.");
       const t = Date.now(), { turno, dia } = turnoDe(t);
-      const dinero = Math.round(piezas.reduce((acc: number, p: any) => acc + (PRECIO[p.tipo] || 0), 0) * 100) / 100;
+      const pr = await precios();
+      const dinero = Math.round(piezas.reduce((acc: number, p: any) => acc + (pr[p.tipo] || 0), 0) * 100) / 100;
       const key = `r/${mesDe(t)}/${t.toString(36)}-${rid()}`;
       const r = { key, t, fecha: new Date(t).toISOString(), dia, turno, num: s.num, nombre: s.nombre, ...v.v, piezas, dinero, papeleta };
       await st().setJSON(key, r);
@@ -104,7 +107,15 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
         vals.forEach(v => v && out.push(v));
       }
       out.sort((x, y) => y.t - x.t);
-      return json({ registros: out, turnoAhora: turnoDe(Date.now()), catalogo: { lineas: LINEAS, submodelos: SUBMODELOS, fallas: FALLAS, targets: TARGETS, tipos: TIPOS_PIEZA, precio: PRECIO } });
+      return json({ registros: out, turnoAhora: turnoDe(Date.now()), catalogo: { lineas: LINEAS, submodelos: SUBMODELOS, fallas: FALLAS, targets: TARGETS, tipos: TIPOS_PIEZA, precio: await precios() }, admin });
+    }
+    if (a === "precios" && M === "POST") {
+      if (!admin) return err("Solo el administrador (con su contraseña) cambia los precios.", 403);
+      const { precio } = await body();
+      const limpio: Record<string, number> = {};
+      for (const t of TIPOS_PIEZA) { const n = Number(precio?.[t]); if (precio?.[t] !== undefined) { if (!Number.isFinite(n) || n < 0 || n > 1000) return err(`Precio no válido para ${t}.`); limpio[t] = Math.round(n * 100) / 100; } }
+      await st().setJSON("precios", limpio);
+      return json({ ok: true, precio: await precios() });
     }
     if (a === "turno" && M === "GET") return json(turnoDe(Date.now()));
     if (a === "borrar" && M === "POST") {

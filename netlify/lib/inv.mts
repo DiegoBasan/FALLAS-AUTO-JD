@@ -132,14 +132,20 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
       if (!puede("tecnico")) return err("Tu nivel no puede cambiar este conteo.", 403);
       const d = await body(); const g = GRUPOS[String(d.grupo)]; const tipo = String(d.tipo || "");
       if (!g || !g.tipos.includes(tipo)) return err("Tipo de conteo inválido.");
-      if (g.key === "puntas" && (d.campo === "m" || d.mover === "b2m")) return err("Las puntas solo se cuentan como buenas.");
+      const MOV = ["b2m", "b2r", "r2b"];
+      if (g.key === "puntas" && (d.campo === "m" || d.campo === "r" || MOV.includes(d.mover))) return err("Las puntas solo se cuentan como buenas (surtir o retirar).");
       let antes: any, despues: any;
       for (let i = 0; i < 6; i++) {
         const r = await st().getWithMetadata(g.key, { type: "json" });
         const c: any = { ...base(g.tipos), ...((r?.data as any) || {}) }; antes = { ...c[tipo] };
-        if (d.mover === "b2m") { if (c[tipo].b < 1) return err("No hay buenos para pasar a malos."); c[tipo] = { b: c[tipo].b - 1, m: c[tipo].m + 1 }; }
-        else { const campo = d.campo === "m" ? "m" : "b", delta = Math.round(Number(d.delta) || 0); if (!delta) return err("Cantidad inválida.");
-          c[tipo] = { ...c[tipo], [campo]: Math.max(0, c[tipo][campo] + delta) }; }
+        if (MOV.includes(d.mover)) {   /* mover piezas entre buenos, en reparación y malos */
+          const n = Math.max(1, Math.round(Number(d.cant) || 1));
+          const [de, a2] = d.mover === "b2m" ? ["b", "m"] : d.mover === "b2r" ? ["b", "r"] : ["r", "b"];
+          const hay = Number(c[tipo][de]) || 0;
+          if (hay < n) return err(`Solo hay ${hay} ${de === "b" ? "buenos" : "en reparación"}.`);
+          c[tipo] = { b: c[tipo].b || 0, m: c[tipo].m || 0, r: c[tipo].r || 0, [de]: hay - n, [a2]: (Number(c[tipo][a2]) || 0) + n };
+        } else { const campo = d.campo === "m" ? "m" : d.campo === "r" ? "r" : "b", delta = Math.round(Number(d.delta) || 0); if (!delta) return err("Cantidad inválida.");
+          c[tipo] = { b: c[tipo].b || 0, m: c[tipo].m || 0, r: c[tipo].r || 0, [campo]: Math.max(0, (Number(c[tipo][campo]) || 0) + delta) }; }
         despues = { ...c[tipo] };
         const w = Netlify.env.get("INV_SIN_ETAG") === "1" ? await st().setJSON(g.key, c)
           : r?.etag ? await st().setJSON(g.key, c, { onlyIfMatch: r.etag }) : await st().setJSON(g.key, c, { onlyIfNew: true });
@@ -147,7 +153,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
         if (i === 5) return err("Otra persona estaba guardando al mismo tiempo. Intenta otra vez.");
       }
       const nota = txt(d.nota, 300);
-      await movimiento({ tipo: "contador", desc: `${g.titulo} ${g.nombre(tipo)}`, nota: `Buenos ${antes.b}→${despues.b} · Malos ${antes.m}→${despues.m}${nota ? " · " + nota : ""}` }, s);
+      await movimiento({ tipo: "contador", desc: `${g.titulo} ${g.nombre(tipo)}`, nota: `Buenos ${antes.b}→${despues.b} · Reparación ${antes.r || 0}→${despues.r || 0} · Malos ${antes.m}→${despues.m}${nota ? " · " + nota : ""}` }, s);
       const fin = await st().get(g.key, { type: "json" });
       return json({ ok: true, valores: { ...base(g.tipos), ...((fin as any) || {}) } });
     }

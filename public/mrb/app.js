@@ -158,12 +158,13 @@ async function enviar(){
 
 /* ---------- datos del periodo ---------- */
 const enRango = (r, dias) => !dias || (Date.now() - r.t) <= dias * 864e5;
+const enPer = r => typeof PER === 'string' ? SEM(r.dia) === PER : enRango(r, PER);   // PER: días (número) o semana (WK46)
 const enLinea = r => !LIN || r.linea === LIN;
 /* vista: 'scrap' = piezas tiradas validadas de MRB; 'falla' = solo fallas SFR de las máquinas (análisis, no scrap) */
-function periodo(){ return REG.filter(r => enRango(r, PER) && enLinea(r) && (VISTA === 'scrap' || r.falla === 'SFR')); }
+function periodo(){ return REG.filter(r => enPer(r) && enLinea(r) && (VISTA === 'scrap' || r.falla === 'SFR')); }
 /* periodo anterior de igual largo, para comparar la tendencia */
 function anterior(){
-  if(!PER) return [];
+  if(!PER || typeof PER !== 'number') return [];
   return REG.filter(r => { const edad = Date.now() - r.t; return edad > PER * 864e5 && edad <= 2 * PER * 864e5 && enLinea(r); });
 }
 function semanaISO(dia){
@@ -200,7 +201,7 @@ function mapaTargets(lst){
     const flecha = !PER || (!prev[t] && !n) ? '' : !prev[t] ? '<span class="up">nuevo</span>' : d > 0 ? `<span class="up">▲ ${d}</span>` : d < 0 ? `<span class="dn">▼ ${-d}</span>` : '<span>= igual</span>';
     return `<div class="tc ${fuerte ? 'fuerte' : ''}" style="--k:${k}%"><b>${t}</b><strong>${n}</strong><small>${Math.round(n / tot * 100)}% ${flecha}</small></div>`;
   }).join('');
-  return `<div class="tmap">${celdas}</div><div class="hint">${tot} piezas con target en el periodo${PER ? `. Flecha: contra los ${PER} días anteriores.` : '.'}</div>`;
+  return `<div class="tmap">${celdas}</div><div class="hint">${tot} piezas con target en el periodo${typeof PER === 'number' && PER ? `. Flecha: contra los ${PER} días anteriores.` : '.'}</div>`;
 }
 const PRECIO_LENTE = () => (CAT?.precio?.Lente) ?? 8.7;
 function semanal(lst){
@@ -232,7 +233,7 @@ function semanal(lst){
 /* día y turno: barras apiladas, un solo eje */
 function tendenciaDias(lst){
   const hoy = new Date(Date.now() - 6 * 3600e3); hoy.setUTCHours(0, 0, 0, 0);
-  const n = PER ? Math.min(PER, 90) : 60, dias = [...Array(n)].map((_, i) => new Date(hoy.getTime() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+  const n = typeof PER === 'number' ? (PER ? Math.min(PER, 90) : 60) : 7, dias = [...Array(n)].map((_, i) => new Date(hoy.getTime() - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
   const T = ['420', '421', '422'], val = {}; dias.forEach(d => val[d] = Object.fromEntries(T.map(t => [t, 0])));
   lst.forEach(r => { if(val[r.dia]) val[r.dia][r.turno] = (val[r.dia][r.turno] || 0) + r.piezas.length; });
   const tot = d => T.reduce((a, t) => a + val[d][t], 0), max = Math.max(1, ...dias.map(tot));
@@ -255,16 +256,22 @@ function tendenciaDias(lst){
 }
 
 /* ---------- pintado del tablero ---------- */
+const etPer = () => typeof PER === 'string' ? PER + ' (semana)' : PER ? 'últimos ' + PER + ' días' : 'todo';
 function pintarPeriodos(){
+  const sems = [...new Set(REG.map(r => SEM(r.dia)))].sort().reverse().slice(0, 8);
+  const chips = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']].concat(sems.map(w => [w, w]));
+  $('per').innerHTML = chips.map(([d, t]) => `<button type="button" data-per="${d}" class="${String(PER) === String(d) ? 'on' : ''}">${t}</button>`).join('');
+  pintarPeriodosOld();
+}
+function pintarPeriodosOld(){
   $('vista').innerHTML = [['scrap', 'Scrap validado'], ['falla', 'Análisis de falla · SFR']].map(([k, t]) => `<button type="button" data-vista="${k}" class="${VISTA === k ? 'on' : ''}">${t}</button>`).join('');
-  $('per').innerHTML = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']].map(([d, t]) => `<button type="button" data-per="${d}" class="${PER === d ? 'on' : ''}">${t}</button>`).join('');
-  $('linF').innerHTML = '<option value="">Todas las líneas</option>' + CAT.lineas.map(l => `<option ${l === LIN ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    $('linF').innerHTML = '<option value="">Todas las líneas</option>' + CAT.lineas.map(l => `<option ${l === LIN ? 'selected' : ''}>${esc(l)}</option>`).join('');
 }
 function pintarKpis(lst){
   if(VISTA === 'falla'){
     const pz = r => r.piezas.length, tot = lst.reduce((a, r) => a + pz(r), 0), por = l => lst.filter(r => r.linea === l).reduce((a, r) => a + pz(r), 0);
     $('kpis').innerHTML = `
-      <div class="kpi"><span>Fallas SFR</span><b>${tot}</b><small>${lst.length} registros · ${PER ? 'últimos ' + PER + ' días' : 'todo'}</small></div>
+      <div class="kpi"><span>Fallas SFR</span><b>${tot}</b><small>${lst.length} registros · ${etPer()}</small></div>
       <div class="kpi"><span>Scorpion</span><b>${tot ? Math.round(por('Scorpion') / tot * 100) : 0}%</b><small>${por('Scorpion')} piezas</small></div>
       <div class="kpi"><span>Moose</span><b>${tot ? Math.round(por('Moose') / tot * 100) : 0}%</b><small>${por('Moose')} piezas</small></div>
       <div class="kpi"><span>Otras máquinas</span><b>${tot ? Math.round((tot - por('Scorpion') - por('Moose')) / tot * 100) : 0}%</b><small>ELK, Gecko, Infurrow, Badger</small></div>`;
@@ -276,7 +283,7 @@ function pintarKpis(lst){
   const dinero = lst.reduce((a, r) => a + (+r.dinero || 0), 0);
   const dScSfr = lst.filter(r => r.linea === 'Scorpion' && r.falla === 'SFR').reduce((a, r) => a + (+r.dinero || 0), 0);
   $('kpis').innerHTML = `
-    <div class="kpi"><span>Piezas tiradas</span><b>${piezas}</b><small>${lst.length} registros · ${PER ? 'últimos ' + PER + ' días' : 'todo'}</small></div>
+    <div class="kpi"><span>Piezas tiradas</span><b>${piezas}</b><small>${lst.length} registros · ${etPer()}</small></div>
     <div class="kpi ${piezas && sfr / piezas > .5 ? 'mal' : ''}"><span>Por SFR</span><b>${piezas ? Math.round(sfr / piezas * 100) : 0}%</b><small>${sfr} piezas</small></div>
     <div class="kpi"><span>De Scorpion</span><b>${piezas ? Math.round(sc / piezas * 100) : 0}%</b><small>${sc} piezas</small></div>
     <div class="kpi ${dinero ? 'mal' : ''}"><span>Dinero tirado</span><b>${money(dinero)}</b><small>Scorpion SFR: ${money(dScSfr)}</small></div>`;
@@ -385,7 +392,7 @@ function cerrarHoja(id){ $(id).hidden = true; if(ACTIVO){ ACTIVO.parar(); ACTIVO
 function pintarTodo(){ pintarTablero(); }
 async function cargar(){
   const r = await api('registros?meses=6');
-  REG = r.registros; CAT = r.catalogo;
+  REG = r.registros; CAT = r.catalogo; $('btnCfg').hidden = !r.admin;
   pintarForm(); pintarTodo();
 }
 
@@ -398,7 +405,9 @@ document.addEventListener('click', async e => {
   if(g('#btnComo')){ abrirHoja('shComo'); return; }
   if(g('#btnRef')){ const b = g('#btnRef'); b.disabled = true; try{ await cargar(); toast('Tablero actualizado'); }catch(err){ toast(err.message); } finally{ b.disabled = false; } return; }
   if(g('#btnXls')){ bajarExcel(); return; }
-  if(x = g('[data-per]')){ PER = +x.dataset.per; pintarTodo(); return; }
+  if(x = g('[data-per]')){ const v = x.dataset.per; PER = /^WK/.test(v) ? v : +v; pintarTodo(); return; }
+  if(x = g('#btnCfg')){ pintarCfg(); abrirHoja('shCfg'); return; }
+  if(g('#cfgOk')) return guardarPrecios();
   if(x = g('[data-vista]')){ VISTA = x.dataset.vista; pintarTodo(); return; }
   if(x = g('[data-linea]')){ F = nuevoF(); F.linea = x.dataset.linea; pintarForm(); return; }
   if(x = g('[data-modelo]')){ F.modelo = x.dataset.modelo; pintarForm(); return; }
@@ -449,3 +458,14 @@ document.addEventListener('pointerdown', e => { if(tipEl && !e.target.closest('[
     track('vista', {ruta:'mrb', titulo:'MRB'});
   }catch(err){ document.querySelector('main').insertAdjacentHTML('afterbegin', `<div class="aviso">${esc(err.message)}</div>`); }
 })();
+
+/* ---------- configuración (solo admin): precios por pieza ---------- */
+function pintarCfg(){
+  const pr = CAT?.precio || {};
+  $('cfgPrecios').innerHTML = (CAT?.tipos || []).map(t => `<label class="cf"><span>${esc(t)}</span><input type="number" min="0" step="0.01" inputmode="decimal" data-precio="${esc(t)}" value="${pr[t] ?? 0}"></label>`).join('');
+}
+async function guardarPrecios(){
+  const precio = {}; document.querySelectorAll('[data-precio]').forEach(i => precio[i.dataset.precio] = +i.value || 0);
+  try{ const r = await api('precios', {method:'POST', body: JSON.stringify({precio})}); CAT.precio = r.precio; cerrarHoja('shCfg'); toast('Precios guardados. Aplican a los registros nuevos.'); pintarTodo(); }
+  catch(err){ toast(err.message); }
+}

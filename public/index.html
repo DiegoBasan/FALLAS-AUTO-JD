@@ -238,8 +238,8 @@ async function widgetMant(){
 /* ---------- últimas aportaciones: quién y qué ---------- */
 async function widgetApo(){
   const r = await api('aportaciones');
-  const lst = (r.aportaciones || []).slice(0, 8);
-  $('wApo').innerHTML = lst.length ? `<div class="ap">${lst.map(a => `<div><b>${esc(a.nombre || 'Alguien')}</b><em class="${a.estado === 'aprobada' ? 'ok' : ''}">${esc(TIPO_APO[a.tipo] || a.tipo || 'Aporte')}</em>
+  const lst = (r.aportaciones || []);   // todas, no solo las recientes
+  $('wApo').innerHTML = lst.length ? `<div class="ap" style="max-height:520px;overflow:auto;padding-right:4px">${lst.map(a => `<div><b>${esc(a.nombre || 'Alguien')}</b><em class="${a.estado === 'aprobada' ? 'ok' : ''}">${esc(TIPO_APO[a.tipo] || a.tipo || 'Aporte')}</em>
       <span>${esc(a.titulo || a.fallaId || a.ref || '')}</span>
       ${a.texto ? `<span style="color:var(--ink);margin-top:2px">${esc(String(a.texto).slice(0, 140))}${String(a.texto).length > 140 ? '…' : ''}</span>` : ''}</div>`).join('')}</div>`
     : '<div class="vacio">Todavía no hay aportaciones. Usa ＋ Aportar en cualquier falla.</div>';
