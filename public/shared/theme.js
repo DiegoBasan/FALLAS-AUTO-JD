@@ -22,7 +22,7 @@
   document.documentElement.dataset.theme=get();
   /* modo de diseño: "normal" (el de siempre) o "test" (diseño corporativo: barra superior azul Jabil).
      Se elige en Cuenta; se guarda en este navegador. */
-  try{ if(localStorage.getItem('jd_modo')==='test') document.documentElement.classList.add('modo-test'); }catch(e){}
+  try{ if(localStorage.getItem('jd_modo')!=='normal') document.documentElement.classList.add('modo-test'); }catch(e){}
   if(document.head) barra(get()); else document.addEventListener('DOMContentLoaded', function(){ barra(get()); });
   document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-theme-toggle]'); if(b){ e.preventDefault(); toggle(); } });
   document.addEventListener('DOMContentLoaded',paint);
