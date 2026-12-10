@@ -135,6 +135,7 @@ function formCont(g, t){
     : {danado:{t:'Interposer dañado', sub:'Sale de buenos y pasa a malos', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
        rep:{t:'Mandar a reparar', sub:'Sale de malos y va a reparación', c:'warn', mov:{mover:'m2r'}, nota:'Enviado a reparar'},
        volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'},
+       usar:{t:'Usar interposers', sub:'Se usan buenas · sale de buenos', c:'warn', mov:{campo:'b', sg:-1}, nota:'Usadas'},
        nuevas:{t:'Ingresar nuevas interposers', sub:'Llegaron de fabricación · entran como buenas', c:'neu', mov:{campo:'b', sg:1}, nota:'Ingreso de nuevas (fabricación)'}};
   const botones = Object.entries(ACC).filter(([k]) => k !== 'nuevas').map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
   const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? 'Agrega o retira puntas' : 'Cuenta lo que hay físicamente'}</div></div></div>
