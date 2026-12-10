@@ -119,7 +119,7 @@ function contHTML(g){
     ? `<div class="ipt"><div class="ipth"><img class="pico" src="/inventario/img/${C.img}.png" alt=""><div><b>${C.titulo}</b><span>Toca una para actualizar</span></div></div></div>`
     : `<div class="ipt"><b>${C.titulo}</b><span>Toca uno para actualizar</span></div>`;
   return `<div class="card ipc">${head}<div class="ipg${C.img && g==='puntas' ? ' sinimg' : ''}">${C.tipos.map(([k, n, img]) => { const v = vals[k] || {b:0, m:0};
-    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>buenos</small></i>${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>malos</small></i>`}${g === 'puntas' || !v.r ? '' : `<i class="rep">${v.r}<small>en rep.</small></i>`}</span></button>`; }).join('')}</div></div>`;
+    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>OK</small></i>${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>NG</small></i>`}${g === 'puntas' || !v.r ? '' : `<i class="rep">${v.r}<small>RP</small></i>`}</span></button>`; }).join('')}</div></div>`;
 }
 function formCont(g, t){
   const C = CONT[g], tip = C.tipos.find(x => x[0] === t), img = tip[2] || C.img || null;
@@ -127,7 +127,7 @@ function formCont(g, t){
   const puedo = S.permisos.editar;
   const estado = g === 'puntas'
     ? `<div class="ipestado"><div class="ok"><b>${v0.b}</b><span>buenas en stock</span></div></div>`
-    : `<div class="ipestado"><div class="ok"><b>${v0.b}</b><span>buenos</span></div><div class="rep"><b>${v0.r}</b><span>en reparación</span></div><div class="ko"><b>${v0.m}</b><span>malos</span></div></div>`;
+    : `<div class="ipestado"><div class="ok"><b>${v0.b}</b><span>OK</span></div><div class="rep"><b>${v0.r}</b><span>RP</span></div><div class="ko"><b>${v0.m}</b><span>NG</span></div></div>`;
   // cada acción: etiqueta, color, movimiento (pregunta cuántas al tocarla)
   const ACC = g === 'puntas'
     ? {agregar:{t:'Agregar puntas', sub:'Llegaron nuevas', c:'ok', mov:{campo:'b', sg:1}, nota:'Surtido'},
