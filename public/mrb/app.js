@@ -21,13 +21,13 @@ const TIPOS_MAIN = [['Lente','/mrb/img/pieza-lente.png'], ['Lens adapter','/mrb/
 const OTROS_TIPOS = ['Housing', 'Serializer', 'Otro'];
 const MAPA_ORDEN = ['TL', 'TR', 'CE', 'BL', 'BR'];
 
-let REG = [], CAT = null, PER = 30, VISTA = 'scrap', LIN = '', YO = null, ACTIVO = null, PV = {fila:'falla', col:'linea', val:'piezas'}, OK_PREV = false;
+let REG = [], CAT = null, PER = 'sem', VISTA = 'scrap', LIN = '', YO = null, ACTIVO = null, PV = {fila:'falla', col:'linea', val:'piezas'}, OK_PREV = false;
 
 /* ---------- formulario (hoja) ---------- */
 function nuevoF(){
   return {linea:'', modelo:'', falla:'', enfoque:'', foco:'', target:'', fotoData:'',
     qty:{'Lente':1, 'Lens adapter':1, 'Sensor':1}, ser:{'Lente':[''], 'Lens adapter':[''], 'Sensor':['']},
-    otro:{tipo:'Housing', qty:0, ser:[]}};
+    otro:{tipo:'Housing', qty:0, ser:[]}, sinSerie:false, just:''};
 }
 let F = nuevoF();
 const chipHTML = (lista, sel, data) => lista.map(x => `<button type="button" class="${sel === x ? 'on' : ''}" data-${data}="${esc(x)}">${esc(x)}</button>`).join('');
@@ -79,6 +79,7 @@ function pintarForm(){
   $('etqBox').classList.toggle('hide', !F.linea);
   $('etqTxt').textContent = etiquetaF();
   $('sPiezas').classList.toggle('hide', !ok);
+  $('sinBox').innerHTML = CAT?.opciones?.sinSerie ? `<label class="opc"><input type="checkbox" id="sinSerie" ${F.sinSerie ? 'checked' : ''}> Sin número de serie (opcional)</label>${F.sinSerie ? `<textarea id="sinJust" rows="2" placeholder="Justificación: por qué no tiene serie (mínimo 10 letras)">${esc(F.just)}</textarea>` : ''}` : '';
   $('sFoto').classList.toggle('hide', !ok);
   $('fOk').classList.toggle('hide', !ok);
   $('fErr').classList.add('hide');
@@ -87,7 +88,7 @@ function pintarForm(){
 }
 const cardHTML = (key, img, qty, arr) => `<div class="pc"><div class="ph"><div class="im"><img src="${img}" alt=""></div>
     <div><b>${esc(key)}</b><label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${qty}" data-qty="${esc(key)}"></label></div></div>
-    <div class="rows">${rowsHTML(arr, key, key)}</div></div>`;
+    <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(arr, key, key)}</div></div>`;
 const rowsHTML = (arr, tipo, key) => arr.map((v, i) => `<div class="pr" data-row="${esc(key)}:${i}"><span class="n">${i + 1}</span>
     <input data-k="${esc(key)}" data-i="${i}" value="${esc(v)}" placeholder="Escanea o escribe" autocapitalize="characters" autocomplete="off" enterkeyhint="next" class="${v ? 'ok' : ''}" aria-label="${esc(tipo)} ${i + 1}">
     <button class="sc" type="button" data-scan="${esc(key)}" data-i="${i}" aria-label="Escanear ${esc(tipo)} ${i + 1}">${SCAN_SVG}</button></div>`).join('') || '<div class="hint" style="margin:0">Pon cuántas son arriba.</div>';
@@ -96,12 +97,17 @@ function pintarPiezas(){
       <div><b>Otra pieza</b><div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
         <select id="otroTipo" aria-label="Tipo de otra pieza">${OTROS_TIPOS.map(x => `<option ${x === F.otro.tipo ? 'selected' : ''}>${x}</option>`).join('')}</select>
         <label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${F.otro.qty}" data-qty="otro"></label></div></div></div>
-      <div class="rows">${rowsHTML(F.otro.ser, F.otro.tipo, 'otro')}</div></div>`;
+      <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(F.otro.ser, F.otro.tipo, 'otro')}</div></div>`;
   $('piezas').innerHTML = TIPOS_MAIN.map(([k, img]) => cardHTML(k, img, F.qty[k], F.ser[k])).join('') + otro;
   $('fFoto').innerHTML = F.fotoData ? `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>` : '';
 }
 function piezasF(){
   const out = [];
+  if(F.sinSerie){   // registro opcional: una pieza por unidad, sin serie
+    for(const k of ['Lente', 'Lens adapter', 'Sensor']) for(let i = 0; i < F.qty[k]; i++) out.push({tipo: k, serie: ''});
+    for(let i = 0; i < F.otro.qty; i++) out.push({tipo: F.otro.tipo, serie: ''});
+    return out;
+  }
   for(const k of ['Lente', 'Lens adapter', 'Sensor']) F.ser[k].forEach(s => { if(s) out.push({tipo: k, serie: s}); });
   F.otro.ser.forEach(s => { if(s) out.push({tipo: F.otro.tipo, serie: s}); });
   return out;
@@ -136,6 +142,7 @@ async function enviar(){
   const e = $('fErr'); e.classList.add('hide');
   const piezas = piezasF(), fallos = [];
   if(!completo()) fallos.push('Completa la línea, la falla y el enfoque o target.');
+  if(F.sinSerie && F.just.trim().length < 10) fallos.push('Escribe la justificación (mínimo 10 letras).');
   if(!piezas.length) fallos.push('Escanea o escribe al menos una pieza.');
   if(!F.fotoData) fallos.push('Falta la foto de la papeleta llena.');
   if(fallos.length){ e.textContent = fallos.join(' '); e.classList.remove('hide'); return; }
@@ -145,7 +152,7 @@ async function enviar(){
     const up = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: F.fotoData})});
     const uj = await up.json(); if(!up.ok) throw new Error(uj.error || 'No se subió la foto');
     b.textContent = 'Guardando…';
-    const {registro} = await api('registro', {method:'POST', body: JSON.stringify({linea:F.linea, modelo:F.modelo, falla:F.falla, enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta: uj.id})});
+    const {registro} = await api('registro', {method:'POST', body: JSON.stringify({linea:F.linea, modelo:F.modelo, falla:F.falla, enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta: uj.id, sinSerie: F.sinSerie, justificacion: F.just})});
     REG.unshift(registro);
     F = nuevoF(); OK_PREV = false; pintarForm(); pintarPiezas();
     $('shAdd').hidden = true;
@@ -158,10 +165,30 @@ async function enviar(){
 
 /* ---------- datos del periodo ---------- */
 const enRango = (r, dias) => !dias || (Date.now() - r.t) <= dias * 864e5;
-const enPer = r => typeof PER === 'string' ? SEM(r.dia) === PER : enRango(r, PER);   // PER: días (número) o semana (WK46)
+const enPer = r => PER === 'sem' ? (r.dia >= semSel() && r.dia <= sumaDias(semSel(), 6)) : enRango(r, PER);   // PER: 'sem' = semana (desde el lunes) o días (número)
 const enLinea = r => !LIN || r.linea === LIN;
 /* vista: 'scrap' = piezas tiradas validadas de MRB; 'falla' = solo fallas SFR de las máquinas (análisis, no scrap) */
-function periodo(){ return REG.filter(r => enPer(r) && enLinea(r) && (VISTA === 'scrap' || r.falla === 'SFR')); }
+function periodo(){ return REG.filter(r => enPer(r) && enLinea(r) && (VISTA === 'scrap' ? r.vista !== 'falla' : r.falla === 'SFR')); }
+/* registros viejos: 'falla' solo sale en el análisis de falla; sin serie se marcan en la lista */
+async function guardarOpcion(){
+  try{ const r = await api('opciones', {method:'POST', body: JSON.stringify({sinSerie: $('optSin').checked})}); CAT.opciones = r.opciones; toast('Opción guardada'); pintarTodo(); }
+  catch(err){ toast(err.message); }
+}
+async function importar(){
+  const msg = $('impMsg'); msg.textContent = '';
+  let data; try{ data = JSON.parse($('impTxt').value); }catch(e){ msg.textContent = 'El texto no es JSON válido.'; return; }
+  const registros = Array.isArray(data) ? data : data.registros;
+  try{
+    const r = await api('importar', {method:'POST', body: JSON.stringify({registros})});
+    msg.textContent = `Listo: ${r.nuevos} nuevos, ${r.actualizados} actualizados.${r.errores?.length ? ' Revisar: ' + r.errores.slice(0, 5).join(' ') : ''}`;
+    await cargar();
+  }catch(err){ msg.textContent = err.message; }
+}
+document.addEventListener('change', e => {
+  if(e.target.id === 'impFile' && e.target.files[0]) e.target.files[0].text().then(t => { $('impTxt').value = t; });
+  if(e.target.id === 'sinSerie'){ F.sinSerie = e.target.checked; pintarPiezas(); pintarForm(); }
+});
+document.addEventListener('input', e => { if(e.target.id === 'sinJust') F.just = e.target.value; });
 /* periodo anterior de igual largo, para comparar la tendencia */
 function anterior(){
   if(!PER || typeof PER !== 'number') return [];
@@ -238,7 +265,8 @@ const lunesDe = d => sumaDias(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) 
 const semSel = () => SEMSEL || (SEMSEL = lunesDe(new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10)));
 function tendenciaDias(){
   semSel();
-  const n = 7, dias = [...Array(n)].map((_, i) => sumaDias(SEMSEL, i));
+  const n = PER === 'sem' ? 7 : (PER ? Math.min(PER, 90) : 60);
+  const dias = PER === 'sem' ? [...Array(7)].map((_, i) => sumaDias(semSel(), i)) : [...Array(n)].map((_, i) => sumaDias(new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10), i - (n - 1)));
   const lst = REG.filter(r => enLinea(r) && (VISTA === 'scrap' || r.falla === 'SFR'));
   const T = ['420', '421', '422'], val = {}; dias.forEach(d => val[d] = Object.fromEntries(T.map(t => [t, 0])));
   lst.forEach(r => { if(val[r.dia]) val[r.dia][r.turno] = (val[r.dia][r.turno] || 0) + r.piezas.length; });
@@ -262,9 +290,9 @@ function tendenciaDias(){
 }
 
 /* ---------- pintado del tablero ---------- */
-const etPer = () => typeof PER === 'string' ? PER + ' (semana)' : PER ? 'últimos ' + PER + ' días' : 'todo';
+const etPer = () => PER === 'sem' ? 'semana ' + SEM(semSel()) : PER ? 'últimos ' + PER + ' días' : 'todo';
 function pintarPeriodos(){
-  const chips = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']];
+  const chips = [['sem', 'Semana'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']];
   $('per').innerHTML = chips.map(([d, t]) => `<button type="button" data-per="${d}" class="${String(PER) === String(d) ? 'on' : ''}">${t}</button>`).join('');
   pintarPeriodosOld();
 }
@@ -304,7 +332,8 @@ function pintarTablero(){
   }
   const sem = semanal(lst);
   semSel(); const fin = sumaDias(SEMSEL, 6);
-  $('cTend').innerHTML = `<h3>Piezas por día y turno</h3><div class="wkn"><button type="button" data-semsel="-7" aria-label="Semana anterior">‹</button><b>${SEM(SEMSEL)} · ${+SEMSEL.slice(8)}/${+SEMSEL.slice(5, 7)} al ${+fin.slice(8)}/${+fin.slice(5, 7)}</b><button type="button" data-semsel="7" aria-label="Semana siguiente">›</button></div>
+  const cab = PER === 'sem' ? `<button type="button" data-semsel="-7" aria-label="Semana anterior">‹</button><b>${SEM(SEMSEL)} · ${+SEMSEL.slice(8)}/${+SEMSEL.slice(5, 7)} al ${+fin.slice(8)}/${+fin.slice(5, 7)}</b><button type="button" data-semsel="7" aria-label="Semana siguiente">›</button>` : `<b>${etPer()}</b>`;
+  $('cTend').innerHTML = `<h3>Piezas por día y turno</h3><div class="wkn">${cab}</div>
     <div class="sub">Cada barra es un día. La noche cuenta para el día en que empezó.</div>
     <div class="leg"><span><i style="background:var(--t420)"></i>420 (L–J día)</span><span><i style="background:var(--t421)"></i>421 (L–J noche)</span><span><i style="background:var(--t422)"></i>422 (V–D)</span></div>${tendenciaDias()}`;
   $('cPare').innerHTML = VISTA === 'falla'
@@ -413,9 +442,11 @@ document.addEventListener('click', async e => {
   if(g('#btnRef')){ const b = g('#btnRef'); b.disabled = true; try{ await cargar(); toast('Tablero actualizado'); }catch(err){ toast(err.message); } finally{ b.disabled = false; } return; }
   if(g('#btnXls')){ bajarExcel(); return; }
   if(x = g('[data-semsel]')){ SEMSEL = sumaDias(semSel(), +x.dataset.semsel); pintarTodo(); return; }
-  if(x = g('[data-per]')){ const v = x.dataset.per; PER = /^WK/.test(v) ? v : +v; pintarTodo(); return; }
-  if(x = g('#btnCfg')){ pintarCfg(); abrirHoja('shCfg'); return; }
+  if(x = g('[data-per]')){ const v = x.dataset.per; PER = v === 'sem' ? 'sem' : +v; pintarTodo(); return; }
+  if(x = g('#btnCfg')){ pintarCfg(); $('optSin').checked = !!CAT?.opciones?.sinSerie; $('impMsg').textContent = ''; abrirHoja('shCfg'); return; }
   if(g('#cfgOk')) return guardarPrecios();
+  if(g('#optOk')) return guardarOpcion();
+  if(g('#impOk')) return importar();
   if(x = g('[data-vista]')){ VISTA = x.dataset.vista; pintarTodo(); return; }
   if(x = g('[data-linea]')){ F = nuevoF(); F.linea = x.dataset.linea; pintarForm(); return; }
   if(x = g('[data-modelo]')){ F.modelo = x.dataset.modelo; pintarForm(); return; }

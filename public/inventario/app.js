@@ -129,8 +129,7 @@ function formCont(g, t){
   const ACC = g === 'puntas'
     ? {agregar:{t:'Agregar puntas', sub:'Llegaron nuevas', c:'ok', mov:{campo:'b', sg:1}, nota:'Surtido'},
        retirar:{t:'Retirar punta', sub:'Se rompió', c:'ko', mov:{campo:'b', sg:-1}, nota:'Se rompió'}}
-    : {usar:{t:'Usar interposer', sub:'Sale de buenos', c:'neu', mov:{campo:'b', sg:-1}, nota:'Usado'},
-       danado:{t:'Interposer dañado', sub:'Pasa de bueno a malo', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
+    : {danado:{t:'Interposer dañado', sub:'Pasa de bueno a malo', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
        rep:{t:'Mandar a reparar', sub:'Pasa de buenos a reparación', c:'warn', mov:{mover:'b2r'}, nota:'Enviado a reparar'},
        volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'}};
   const botones = Object.entries(ACC).map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');

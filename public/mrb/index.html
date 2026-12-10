@@ -30,6 +30,7 @@ main{max-width:1480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px
 .btn.cam{background:var(--mrb);color:#fff;border-color:transparent}
 .btn:disabled{opacity:.45}
 .per{display:flex;gap:4px;flex-wrap:wrap}
+.opc{display:flex;gap:8px;align-items:center;font-weight:600;margin:8px 0}
 .wkn{display:flex;align-items:center;gap:10px;margin:6px 0 2px}.wkn b{font-size:14px}.wkn button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:inherit;font-size:20px;cursor:pointer}
 .per button{border:1px solid var(--line);background:none;color:inherit;border-radius:99px;height:36px;padding:0 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .per button.on{background:var(--ink);color:var(--bg);border-color:transparent}
@@ -213,6 +214,7 @@ svg.trend .hit:hover{fill:rgba(127,127,127,.08)}
 
     <div class="step hide" id="sPiezas">
       <span class="lbl">Piezas <span style="text-transform:none;letter-spacing:0;font-weight:600">· cuántas son de cada una; escanea o escribe, <b>Enter</b> pasa a la siguiente</span></span>
+      <div id="sinBox"></div>
       <div class="piezas" id="piezas"></div>
       <div class="hint">Puedes escanear código de barras, QR o DataMatrix. No hace falta que sean las tres piezas: con una basta.</div>
     </div>
@@ -238,6 +240,15 @@ svg.trend .hit:hover{fill:rgba(127,127,127,.08)}
     <p class="hint">Aplica a los registros nuevos. Los anteriores conservan el precio con el que se registraron.</p>
     <div id="cfgPrecios" class="cfg-grid"></div>
     <button class="go" id="cfgOk" type="button">Guardar precios</button>
+    <h3>Registro sin serie</h3>
+    <label class="opc"><input type="checkbox" id="optSin"> Permitir registrar piezas sin número de serie (opcional, con justificación)</label>
+    <button class="go" id="optOk" type="button">Guardar opción</button>
+    <h3>Importar registros viejos</h3>
+    <p class="hint">Archivo JSON o texto pegado: {"registros": [...]}. Repetir el mismo <b>id</b> actualiza ese registro (sirve para corregir sin volver a desplegar).</p>
+    <input type="file" id="impFile" accept="application/json,.json">
+    <textarea id="impTxt" rows="4" placeholder='[{"id":"x1","t":1796860798672,"linea":"Scorpion","falla":"SFR","piezas":2,"vista":"scrap"}]' style="width:100%;border-radius:12px;padding:10px;font:inherit"></textarea>
+    <button class="go" id="impOk" type="button">Importar</button>
+    <div class="hint" id="impMsg"></div>
   </div>
 </div>
 <div class="sheet" id="shComo" hidden>
