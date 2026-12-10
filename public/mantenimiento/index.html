@@ -108,6 +108,23 @@ body.editing .gnav{display:none!important}
 .insbar{font-size:13px;color:var(--ink2);margin:0 4px 10px;padding:10px 12px;border-radius:14px;background:var(--surface2)}
 .insbar .chip{margin-left:6px}
 .blk.ins{outline:2px solid var(--ink);outline-offset:2px}
+.sepw{position:relative;display:grid;justify-items:center;padding:3px 0;margin:0 0 2px}
+.sepw::before{content:"";position:absolute;left:14%;right:14%;top:50%;border-top:1px dashed var(--line)}
+.sepb{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink2);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;transition:transform .2s}
+.sepw.open .sepb{background:var(--ink);color:var(--bg);border-color:var(--ink);transform:rotate(45deg)}
+.sepm{position:relative;z-index:1;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+.sepm button{height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.senal{position:fixed;inset:0;z-index:97;background:#111;color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto;touch-action:none}
+.senal .sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
+.senal .sh b{font-size:16px}
+.senal .sh .chip{background:#222;color:#fff;border-color:#444}
+.senal .scv{min-height:0;display:grid;place-items:center;padding:6px;overflow:hidden}
+.senal canvas{max-width:100%;max-height:100%;width:auto;height:auto;touch-action:none;border-radius:10px;background:#000}
+.senal .stb{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px)}
+.senal .stb button{height:48px;min-width:48px;padding:0 14px;border-radius:999px;border:1px solid #444;background:#222;color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.senal .stb button.on{background:#fff;color:#111;border-color:#fff}
+.senal .stb .cdot{width:48px;padding:0;border-radius:50%;border:3px solid #222}
+.senal .stb .cdot.on{border-color:#fff;background-clip:padding-box;outline:2px solid #fff;outline-offset:2px}
 .medios figure.fg img,.medios .vloop{width:100%;max-height:40vh;object-fit:contain;border-radius:14px;background:var(--surface2);display:block}
 .medios .vloop{cursor:pointer}
 .medios figure.fg img,.medios .vloop{max-height:30vh}

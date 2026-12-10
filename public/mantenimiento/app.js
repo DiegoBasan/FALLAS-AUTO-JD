@@ -180,17 +180,21 @@ function setIns(i){
   box.querySelectorAll('.blk').forEach(el => { const idx = ED.findIndex(b => b.k === +el.dataset.k); el.classList.toggle('ins', idx === INS); const bt = el.querySelector('[data-ins]'); if(bt) bt.textContent = idx === INS ? '✓ aquí' : '＋ después'; });
 }
 function salirEditor(){ ED = null; INS = null; document.body.classList.remove('editing'); $('addbar').hidden = true; }
-const insTxt = () => INS == null ? 'Los bloques nuevos se agregan <b>al final</b>. Toca un bloque (o «＋ después») para agregarlos debajo de él.' : `Los bloques nuevos se agregan <b>después del bloque ${INS + 1}</b>. <button class="chip" data-ins-clr>Volver al final</button>`;
+const insTxt = () => INS == null ? 'Usa los <b>+</b> para agregar texto, foto o video arriba o abajo de cualquier bloque.' : `Lo siguiente se agrega <b>después del bloque ${INS + 1}</b>. <button class="chip" data-ins-clr>Volver al final</button>`;
 let CAMB = null;   // bloque de foto al que se le cambia la imagen
+let SEP = null;    // separador abierto (posición donde se va a agregar)
+/* "+" entre bloques, como en Instrucciones: arriba, abajo y entre cada uno. Abre: Texto · Foto · Video · Galería */
+const sepHTML = i => `<div class="sepw ${SEP === i ? 'open' : ''}" data-sep="${i}"><button class="sepb" data-sepadd="${i}" aria-label="Agregar aquí">+</button>${SEP === i
+  ? '<div class="sepm"><button data-addat="txt">Texto</button><button data-addat="cam">📷 Foto</button><button data-addat="vid">🎬 Video</button><button data-addat="lib">🖼 Galería</button></div>' : ''}</div>`;
 function pintarEditor(){
   const [, n] = est(ID); let k = 0;
   $('out').innerHTML = `<div class="top"><button class="btn" data-cancelar>Cancelar</button><h1 style="font-size:18px">Checklist<small>${esc(n)}</small></h1><button class="btn dk" data-guardar>Guardar</button></div>
     <div class="faint" style="font-size:13px;margin:0 4px 12px">Cada <b>paso</b> es algo que se hace y se marca con ✓. Las <b>notas</b>, <b>fotos</b> y <b>videos</b> van debajo del paso al que pertenecen.</div>
     <div class="insbar">${insTxt()}</div>
-    ${ED.map((b, i) => `<div class="blk ${b.t === 'nota' ? 'nota2' : ''} ${INS === i ? 'ins' : ''}" data-k="${b.k}"><div class="bh"><span class="btag">${b.t === 'paso' ? 'Paso ' + (++k) : b.t === 'nota' ? 'Nota' : b.video ? 'Video (bucle)' : 'Foto'}</span>${b.t !== 'foto' ? `<button class="chip" data-tg>${b.t === 'paso' ? 'Hacer nota' : 'Hacer paso'}</button>` : ''}<button class="chip" data-ins>${INS === i ? '✓ aquí' : '＋ después'}</button>${b.t === 'foto' ? '<button class="chip" data-cambiar>Cambiar foto</button>' : ''}
+    ${ED.map((b, i) => sepHTML(i) + `<div class="blk ${b.t === 'nota' ? 'nota2' : ''} ${INS === i ? 'ins' : ''}" data-k="${b.k}"><div class="bh"><span class="btag">${b.t === 'paso' ? 'Paso ' + (++k) : b.t === 'nota' ? 'Nota' : b.video ? 'Video (bucle)' : 'Foto'}</span>${b.t !== 'foto' ? `<button class="chip" data-tg>${b.t === 'paso' ? 'Hacer nota' : 'Hacer paso'}</button>` : ''}${b.t === 'foto' ? '<button class="chip" data-cambiar>Cambiar foto</button>' + (b.video ? '' : '<button class="chip" data-senal>✎ Señalar</button>') : ''}
       <div class="bact"><button data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button><button data-mv="1" ${i === ED.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button><button data-del aria-label="Borrar">🗑</button></div></div>
       ${b.t === 'foto' ? (b.video ? `<video src="${b.prev || fotoUrl(b.foto)}" autoplay muted loop playsinline></video>` : `<img src="${b.prev || fotoUrl(b.foto)}" alt="">`) + (b.sub ? `<div class="up">${b.sub === 'error' ? 'No se subió · <button class="chip" data-retry>Reintentar</button>' : 'Subiendo…'}</div>` : '') + `<input data-cap placeholder="Pie de foto (opcional)" value="${esc(b.cap || '')}">`
-        : `<textarea data-txt rows="2" placeholder="${b.t === 'paso' ? 'Qué se hace: ej. Limpiar los pogos con alcohol isopropílico' : 'Algo importante: cuidado, valor, herramienta…'}">${esc(b.txt || '')}</textarea>`}</div>`).join('')}
+        : `<textarea data-txt rows="2" placeholder="${b.t === 'paso' ? 'Qué se hace: ej. Limpiar los pogos con alcohol isopropílico' : 'Algo importante: cuidado, valor, herramienta…'}">${esc(b.txt || '')}</textarea>`}</div>`).join('')}${sepHTML(ED.length)}
     <div class="err" id="eErr"></div>`;
   $('out').querySelectorAll('textarea').forEach(crecer);
 }
@@ -218,6 +222,72 @@ async function guardar(){
   const bloques = ED.map(({t, txt, foto, cap, video}) => t === 'foto' ? {t, foto, cap, video: !!video} : {t, txt: (txt || '').trim()}).filter(b => b.t === 'foto' ? b.foto : b.txt);
   try{ await api('checklist/' + ID, {method:'POST', body: JSON.stringify({bloques})}); salirEditor(); ESTADO = null; CHK = new Set(); CUR = 0; toast('Checklist guardado: ya lo ve todo mundo'); ruta(); }
   catch(err){ $('eErr').textContent = err.message; }
+}
+
+/* ---------- señalar una foto: flechas y círculos con el dedo (se guarda la foto ya marcada) ---------- */
+const COLORES_SENAL = ['#E5484D', '#FFD60A', '#FFFFFF'];
+function abrirSenal(b){
+  const ov = document.createElement('div'); ov.className = 'senal';
+  ov.innerHTML = `<div class="sh"><button class="chip" data-sx>Cancelar</button><b>Señalar</b><button class="btn dk" data-sok>Listo</button></div>
+    <div class="scv"><canvas></canvas></div>
+    <div class="stb">
+      <button data-tool="arrow" class="on" aria-label="Flecha">↗ Flecha</button>
+      <button data-tool="circle" aria-label="Círculo">◯ Círculo</button>
+      ${COLORES_SENAL.map((c, k) => `<button class="cdot ${k === 0 ? 'on' : ''}" data-col="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}
+      <button data-undo>↶ Deshacer</button>
+    </div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector('canvas'), cx = cv.getContext('2d');
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  const formas = []; let cur = null, tool = 'arrow', color = COLORES_SENAL[0];
+  const W = () => cv.width, H = () => cv.height;
+  function trazar(f){
+    const x1 = f.x1 * W(), y1 = f.y1 * H(), x2 = f.x2 * W(), y2 = f.y2 * H(), lw = Math.max(4, W() * .011);
+    cx.lineCap = 'round'; cx.lineJoin = 'round';
+    [[lw * 2.2, '#000000aa'], [lw, f.c]].forEach(([w, col]) => {
+      cx.lineWidth = w; cx.strokeStyle = col; cx.fillStyle = col;
+      if(f.t === 'arrow'){
+        cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();
+        const ang = Math.atan2(y2 - y1, x2 - x1), hl = lw * 4.2;
+        cx.beginPath(); cx.moveTo(x2, y2);
+        cx.lineTo(x2 - hl * Math.cos(ang - .45), y2 - hl * Math.sin(ang - .45));
+        cx.moveTo(x2, y2);
+        cx.lineTo(x2 - hl * Math.cos(ang + .45), y2 - hl * Math.sin(ang + .45));
+        cx.stroke();
+      } else {
+        cx.beginPath(); cx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.max(1, Math.abs(x2 - x1) / 2), Math.max(1, Math.abs(y2 - y1) / 2), 0, 0, Math.PI * 2); cx.stroke();
+      }
+    });
+  }
+  function pintar(){
+    cx.clearRect(0, 0, W(), H()); cx.drawImage(img, 0, 0, W(), H());
+    formas.forEach(trazar); if(cur) trazar(cur);
+  }
+  const punto = e => { const r = cv.getBoundingClientRect(); return {x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))}; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); const p = punto(e); cur = {t: tool, c: color, x1: p.x, y1: p.y, x2: p.x, y2: p.y}; pintar(); });
+  cv.addEventListener('pointermove', e => { if(!cur) return; const p = punto(e); cur.x2 = p.x; cur.y2 = p.y; pintar(); });
+  const soltar = () => { if(!cur) return; if(Math.hypot(cur.x2 - cur.x1, cur.y2 - cur.y1) > .02) formas.push(cur); cur = null; pintar(); };
+  cv.addEventListener('pointerup', soltar); cv.addEventListener('pointercancel', () => { cur = null; pintar(); });
+  ov.addEventListener('click', async e => {
+    const t = e.target;
+    if(t.closest('[data-sx]')) return ov.remove();
+    if(t.closest('[data-undo]')){ formas.pop(); return pintar(); }
+    if(x = t.closest('[data-tool]')){ tool = x.dataset.tool; ov.querySelectorAll('[data-tool]').forEach(bt => bt.classList.toggle('on', bt === x)); return; }
+    if(x = t.closest('[data-col]')){ color = x.dataset.col; ov.querySelectorAll('[data-col]').forEach(bt => bt.classList.toggle('on', bt === x)); return; }
+    if(t.closest('[data-sok]')){
+      if(!formas.length){ ov.remove(); return; }
+      b.prev = cv.toDataURL('image/jpeg', .88); b.video = false; delete b.foto;
+      ov.remove(); pintarEditor(); subir(b);
+    }
+  });
+  let x;
+  img.onload = () => {
+    const k = Math.min(1, 1200 / img.naturalWidth);
+    cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    pintar();
+  };
+  img.onerror = () => { toast('No se pudo abrir la foto para señalarla'); ov.remove(); };
+  img.src = b.prev || fotoUrl(b.foto);
 }
 
 /* ---------- fecha de la etiqueta ---------- */
@@ -284,6 +354,13 @@ $('out').addEventListener('click', async e => {
     if(g('[data-cancelar]')){ if(confirm('¿Salir sin guardar los cambios del checklist?')){ salirEditor(); ruta(); } return; }
     if(g('[data-guardar]')) return guardar();
     if(g('[data-ins-clr]')){ INS = null; return pintarEditor(); }
+    if(x = g('[data-sepadd]')){ const i = +x.dataset.sepadd; SEP = SEP === i ? null : i; return pintarEditor(); }
+    if(x = g('[data-addat]')){
+      const k = x.dataset.addat, i = SEP; SEP = null; INS = i - 1;   // lo nuevo cae justo antes del separador tocado
+      if(k === 'txt'){ const nb = meter({k: ++kk, t:'paso', txt:''}); pintarEditor(); const tl = $('out').querySelector(`[data-k="${nb.k}"] textarea`); tl && (tl.focus(), tl.scrollIntoView({block:'center', behavior:'smooth'})); return; }
+      pintarEditor(); return $({cam:'camIn', vid:'vidIn', lib:'libIn'}[k]).click();
+    }
+    if(g('[data-senal]')){ const bl = bloque(t); return bl && abrirSenal(bl); }
     const b = bloque(t); if(!b) return; const i = ED.indexOf(b);
     if(g('[data-ins]')){ INS = INS === i ? null : i; return pintarEditor(); }
     if(g('[data-cambiar]')){ CAMB = b.k; return cambIn.click(); }
@@ -348,6 +425,7 @@ cambIn.addEventListener('change', async e => {
 });
 $('addbar').addEventListener('click', e => {
   const b = e.target.closest('[data-add]'); if(!b) return;
+  if(b.dataset.add !== 'txt') INS = null;   // la barra de abajo agrega al final, salvo que se haya tocado un bloque (ver abajo)
   if(b.dataset.add === 'txt'){ const nb = meter({k: ++kk, t:'paso', txt:''}); pintarEditor(); const tl = $('out').querySelector(`[data-k="${nb.k}"] textarea`); tl && (tl.focus(), tl.scrollIntoView({block:'center', behavior:'smooth'})); }
   else $({cam:'camIn', vid:'vidIn', lib:'libIn'}[b.dataset.add]).click();
 });

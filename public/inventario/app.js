@@ -111,7 +111,7 @@ const caja = (id, ph) => `<div class="q"><svg viewBox="0 0 24 24" fill="none" st
 /* ---------- contadores de buenos / malos: puntas Gecko e interposers ---------- */
 const CONT = {
   puntas:{titulo:'Puntas Gecko', k:'puntas', img:'punta-torx', tipos:[['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moinsture'],['t20','Torx T20 · Final']]},
-  interposers:{titulo:'Interposers', k:'interposers', tipos:[['elk','ELK','interposer-elk'],['scorpion','Scorpion','interposer-moose-scorpion'],['moose','Moose','interposer-moose-scorpion'],['gecko','Gecko','interposer-gecko']]}
+  interposers:{titulo:'Interposers', k:'interposers', img:'interposer-moose-scorpion', tipos:[['elk','ELK'],['scorpion','Scorpion'],['moose','Moose'],['gecko','Gecko']]}
 };
 function contHTML(g){
   const C = CONT[g], vals = S[C.k] || {};
