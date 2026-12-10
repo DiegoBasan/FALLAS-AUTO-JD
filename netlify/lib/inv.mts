@@ -107,7 +107,25 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
   try {
     if (a === "estado" && M === "GET") {
       const [{ doc }, config, ultimos, ip, pu] = await Promise.all([leerDoc(), getConfig(), movs({ meses: 2, limite: 15 }), st().get("interposers", { type: "json" }), st().get("puntas", { type: "json" })]);
-      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, permisos: { editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
+      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, gfotos: (await st().get("gfotos", { type: "json" })) || {}, permisos: { editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
+    }
+    /* fotos de gaveta: una general o por sección (varias piezas en una foto); técnico o más */
+    if (a === "gfoto" && M === "POST") {
+      if (!puede("tecnico")) return err("Solo técnico o más sube fotos de gaveta.", 403);
+      const d = await body(); const cfg = await getConfig();
+      const gid = txt(d.gaveta, 40);
+      if (!cfg.gavetas.some(g => g.id === gid)) return err("Gaveta no válida.");
+      const all: any = (await st().get("gfotos", { type: "json" })) || {};
+      const lista: any[] = Array.isArray(all[gid]) ? all[gid] : [];
+      if (d.quitar) all[gid] = lista.filter(x => x.id !== txt(d.quitar, 60));
+      else {
+        const foto = txt(d.foto, 60).replace(/[^\w-]/g, "");
+        if (!foto) return err("Falta la foto.");
+        lista.push({ id: foto, nombre: txt(d.nombre, 60) || "General", t: Date.now(), por: s.nombre });
+        all[gid] = lista.slice(-40);
+      }
+      await st().setJSON("gfotos", all);
+      return json({ ok: true, fotos: all[gid] || [] });
     }
     if (a === "movs" && M === "GET") {
       const u = new URL(req.url);
@@ -132,7 +150,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
       if (!puede("tecnico")) return err("Tu nivel no puede cambiar este conteo.", 403);
       const d = await body(); const g = GRUPOS[String(d.grupo)]; const tipo = String(d.tipo || "");
       if (!g || !g.tipos.includes(tipo)) return err("Tipo de conteo inválido.");
-      const MOV = ["b2m", "b2r", "r2b"];
+      const MOV = ["b2m", "m2r", "r2b"];
       if (g.key === "puntas" && (d.campo === "m" || d.campo === "r" || MOV.includes(d.mover))) return err("Las puntas solo se cuentan como buenas (surtir o retirar).");
       let antes: any, despues: any;
       for (let i = 0; i < 6; i++) {
@@ -140,9 +158,9 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
         const c: any = { ...base(g.tipos), ...((r?.data as any) || {}) }; antes = { ...c[tipo] };
         if (MOV.includes(d.mover)) {   /* mover piezas entre buenos, en reparación y malos */
           const n = Math.max(1, Math.round(Number(d.cant) || 1));
-          const [de, a2] = d.mover === "b2m" ? ["b", "m"] : d.mover === "b2r" ? ["b", "r"] : ["r", "b"];
+          const [de, a2] = d.mover === "b2m" ? ["b", "m"] : d.mover === "m2r" ? ["m", "r"] : ["r", "b"];
           const hay = Number(c[tipo][de]) || 0;
-          if (hay < n) return err(`Solo hay ${hay} ${de === "b" ? "buenos" : "en reparación"}.`);
+          if (hay < n) return err(`Solo hay ${hay} ${de === "b" ? "buenos" : de === "m" ? "malos" : "en reparación"}.`);
           c[tipo] = { b: c[tipo].b || 0, m: c[tipo].m || 0, r: c[tipo].r || 0, [de]: hay - n, [a2]: (Number(c[tipo][a2]) || 0) + n };
         } else { const campo = d.campo === "m" ? "m" : d.campo === "r" ? "r" : "b", delta = Math.round(Number(d.delta) || 0); if (!delta) return err("Cantidad inválida.");
           c[tipo] = { b: c[tipo].b || 0, m: c[tipo].m || 0, r: c[tipo].r || 0, [campo]: Math.max(0, (Number(c[tipo][campo]) || 0) + delta) }; }

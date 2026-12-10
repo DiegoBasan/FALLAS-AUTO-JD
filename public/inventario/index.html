@@ -174,11 +174,19 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .ipn .ok{color:#17744D}.ipn .ko{color:#C2292E}
 :root[data-theme="dark"] .ipn .ok{color:#4cc27f}:root[data-theme="dark"] .ipn .ko{color:#ff7a7d}
 .ipestado{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.ipestado>div{padding:10px;border-radius:12px;background:var(--surface2);display:grid;gap:2px}.ipestado b{font-size:22px;line-height:1}.ipestado span{font-size:12px;color:var(--ink2)}.ipestado .ok b{color:var(--ok)}.ipestado .ko b{color:var(--fail)}.ipestado .rep b{color:var(--warn)}
-.acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.acc-grid .btn{height:46px;font-size:14px}
-.acc{border:0;border-radius:14px;padding:12px;text-align:left;display:grid;gap:2px;cursor:pointer;color:#fff;background:var(--c);border:2px solid transparent}
-.acc b{font-size:15px}.acc span{font-size:12px;opacity:.9}
-.acc-ok{--c:#1F9D55}.acc-warn{--c:#E0A100}.acc-ko{--c:#D93B30}.acc-neu{--c:#5E6B78}
-.acc.on{outline:3px solid var(--ink);outline-offset:1px}
+.acc-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}.acc-grid .btn{height:46px;font-size:14px}
+.acc{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit}
+.acc b{font-size:15px;color:var(--c)}.acc span{font-size:12.5px;color:var(--ink2)}
+.acc-ok{--c:#1F9D55}.acc-warn{--c:#C98A00}.acc-ko{--c:#D93B30}.acc-neu{--c:#5E6B78}
+.acc.on{box-shadow:0 0 0 2px var(--c)}
+.acc-min{width:100%;margin-top:4px;padding:10px 12px;border-radius:12px;border:1px dashed var(--line);background:var(--surface2);color:var(--ink2);font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:grid;gap:2px;text-align:center}
+.acc-min span{font-size:12px;font-weight:500}
+.gfotos{margin:4px 0 14px;padding:12px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.gfh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.gfl{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.gfl figure{margin:0;flex:0 0 150px;display:grid;gap:4px}
+.gfl img{width:150px;height:110px;object-fit:cover;border-radius:12px;background:var(--surface2);cursor:zoom-in}
+.gfl figcaption{font-size:12.5px;color:var(--ink2)}.gfl figcaption button{border:0;background:none;color:#D93B30;font:inherit;font-size:12.5px;cursor:pointer;padding:0}
 .ipconf{margin-top:8px;display:grid;gap:8px;padding:12px;border-radius:14px;background:var(--surface2)}
 .qchips{display:flex;gap:6px}.qchips button{flex:1;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-weight:700;cursor:pointer}
 .ipconf .acts{display:flex;gap:8px}.ipconf .acts button{flex:1;height:46px;border-radius:14px!important;font-size:15px}

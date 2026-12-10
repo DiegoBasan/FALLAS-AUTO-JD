@@ -17,7 +17,10 @@ async function api(path, opt={}){
 const op = (o) => api('op', {method:'POST', body: JSON.stringify(o)});
 
 let S = {config:null, items:[], ultimos:[], permisos:{}}, vista = 'inicio', F = {linea:'', cat:'', gaveta:'', q:''}, lote = null, modoBusq = 'lista', gavFoto = '';
-const COL_LINEA = {gecko:'#8B5CF6', moose:'#F08C00', scorpion:'#2F6BFF', elk:'#12A594', spare:'#5E6B78', infurrow:'#8A8A90'};
+const COL_LINEA = {gecko:'#8B5CF6', moose:'#F08C00', scorpion:'#2F6BFF', elk:'#12A594', spare:'#5E6B78', infurrow:'#8A8A90', kasalis:'#FF7F66'};
+/* filtro de línea: las de configuración + Kasalis (material de Kasalis, por categoría o línea) */
+const LINEAS_F = () => S.config.lineas.some(l => norm(l) === 'kasalis') ? S.config.lineas : [...S.config.lineas, 'Kasalis'];
+const enLineaF = (it, l) => norm(l) === 'kasalis' ? (it.cat === 'Kasalis' || (it.lineas||[]).some(x => norm(x) === 'kasalis')) : (it.lineas||[]).includes(l);
 const colItem = it => COL_LINEA[norm((it.lineas||[])[0])] || '#5E6B78';
 const gav = id => S.config.gavetas.find(g=>g.id===id);
 const fotoUrl = id => `/api/foto/${encodeURIComponent(id)}`;
@@ -84,7 +87,7 @@ const ico = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function itemHTML(it){
   return `<div class="it${lote && lote.has(it.id)?' sel':''}" data-it="${esc(it.id)}" style="--c:${colItem(it)}"><span class="ar">${it.foto?`<img loading="lazy" src="${fotoUrl(it.foto)}" alt="">`:ico('caja')}</span>
     <span><b>${esc(it.desc)}${bajo(it)?'<span class="bajo">BAJO</span>':''}</b><small><span class="pn">${esc(it.pn)}</span> · ${esc(it.cat||'Sin categoría')}${it.marca?' · '+esc(it.marca):''}</small>
-    <small>📍 ${esc(lugarTxt(it) || 'Sin lugar')}${it.lineas?.length?' · '+esc(it.lineas.join(', ')):''}</small></span>
+    <small>${ico('caja')} ${esc(lugarTxt(it) || 'Sin lugar')}${it.lineas?.length?' · '+esc(it.lineas.join(', ')):''}</small></span>
     <span class="q2"><b>${it.cant}</b><br><span>pzas</span></span></div>`;
 }
 const MV = {contador:['⇄','Conteo'], alta:['＋','Alta'], entrada:['＋','Entrada'], retiro:['−','Retiro'], edicion:['✎','Edición'], baja:['✕','Baja'], deshacer:['↩','Deshecho'], config:['⚙','Configuración']};
@@ -96,11 +99,11 @@ function movHTML(m){
 }
 function filtrar(lst){
   const q = norm(F.q).trim(), toks = q.split(/\s+/).filter(Boolean);
-  return lst.filter(it => (!F.linea || (it.lineas||[]).includes(F.linea)) && (!F.cat || it.cat===F.cat) && (!F.gaveta || it.gaveta===F.gaveta)
+  return lst.filter(it => (!F.linea || enLineaF(it, F.linea)) && (!F.cat || it.cat===F.cat) && (!F.gaveta || it.gaveta===F.gaveta)
     && toks.every(t => norm([it.pn, it.desc, it.cat, it.marca, it.equipo, it.lugar, (it.lineas||[]).join(' '), gav(it.gaveta)?.n].join(' ')).includes(t)))
     .sort((a,b)=> (bajo(b)-bajo(a)) || a.desc.localeCompare(b.desc));
 }
-const chipsLinea = () => `<div class="chips">${['', ...S.config.lineas].map(l=>`<button data-linea="${esc(l)}" class="${F.linea===l?'on':''}" style="--c:${COL_LINEA[norm(l)]||'#5E6B78'}">${l?'<i></i>':''}${esc(l||'Todo')}</button>`).join('')}</div>`;
+const chipsLinea = () => `<div class="chips">${['', ...LINEAS_F()].map(l=>`<button data-linea="${esc(l)}" class="${F.linea===l?'on':''}" style="--c:${COL_LINEA[norm(l)]||'#5E6B78'}">${l?'<i></i>':''}${esc(l||'Todo')}</button>`).join('')}</div>`;
 const ESC_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>';
 const FOTO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const caja = (id, ph) => `<div class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="${id}" placeholder="${ph}" value="${esc(id==='qq'?F.q:'')}" autocomplete="off"><span class="qbtns"><button class="scan" data-a="scan" data-para="${id}" aria-label="Escanear código" title="Escanear código">${ESC_IC}</button><button class="scan" data-a="fotobusq" aria-label="Buscar por foto" title="Buscar por foto">${FOTO_IC}</button></span></div>`;
@@ -129,13 +132,14 @@ function formCont(g, t){
   const ACC = g === 'puntas'
     ? {agregar:{t:'Agregar puntas', sub:'Llegaron nuevas', c:'ok', mov:{campo:'b', sg:1}, nota:'Surtido'},
        retirar:{t:'Retirar punta', sub:'Se rompió', c:'ko', mov:{campo:'b', sg:-1}, nota:'Se rompió'}}
-    : {danado:{t:'Interposer dañado', sub:'Pasa de bueno a malo', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
-       rep:{t:'Mandar a reparar', sub:'Pasa de buenos a reparación', c:'warn', mov:{mover:'b2r'}, nota:'Enviado a reparar'},
-       volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'}};
-  const botones = Object.entries(ACC).map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
+    : {danado:{t:'Interposer dañado', sub:'Sale de buenos y pasa a malos', c:'ko', mov:{mover:'b2m'}, nota:'Se dañó'},
+       rep:{t:'Mandar a reparar', sub:'Sale de malos y va a reparación', c:'warn', mov:{mover:'m2r'}, nota:'Enviado a reparar'},
+       volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'},
+       nuevas:{t:'Ingresar nuevas interposers', sub:'Llegaron de fabricación · entran como buenas', c:'neu', mov:{campo:'b', sg:1}, nota:'Ingreso de nuevas (fabricación)'}};
+  const botones = Object.entries(ACC).filter(([k]) => k !== 'nuevas').map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
   const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? 'Agrega o retira puntas' : 'Cuenta lo que hay físicamente'}</div></div></div>
     <div class="ipestado">${estado.replace(/^<div class="ipestado">/, '').replace(/<\/div>$/, '')}</div>
-    ${puedo ? `<div class="acc-grid" id="ipacc">${botones}</div><div id="ipconf"></div>` : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}
+    ${puedo ? `<div class="acc-grid" id="ipacc">${botones}</div>${ACC.nuevas ? `<button type="button" class="acc-min" data-acc="nuevas">＋ Ingresar nuevas interposers<span>llegaron de fabricación · entran como buenas</span></button>` : ''}<div id="ipconf"></div>` : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}
     <div class="err" id="fe"></div><div class="acts"><button data-x>Cerrar</button></div>`, async (e, el) => {
     const pick = e.target.closest('[data-acc]');
     if(pick){
@@ -198,18 +202,44 @@ function vBuscar(){
   if(modoBusq === 'foto') return modos + vFotos();
   const lst = filtrar(S.items), sel = (k, l, n) => `<select data-f="${k}"><option value="">${n}: todas</option>${l.map(x=>{ const v = typeof x==='string'?x:x.id, t = typeof x==='string'?x:x.n; return `<option value="${esc(v)}" ${F[k]===v?'selected':''}>${esc(t)}</option>`; }).join('')}</select>`;
   return `${modos}<div style="margin-bottom:10px">${caja('qq', 'Buscar…')}</div>
-    <div class="filt">${sel('linea', S.config.lineas, 'Línea')}${sel('cat', S.config.categorias, 'Categoría')}${sel('gaveta', S.config.gavetas, 'Gaveta')}</div>
+    <div class="filt">${sel('linea', LINEAS_F(), 'Línea')}${sel('cat', S.config.categorias, 'Categoría')}${sel('gaveta', S.config.gavetas, 'Gaveta')}</div>
     <div class="row2" style="margin-bottom:10px"><b style="flex:1">${lst.length} materiales · ${lst.reduce((a,b)=>a+b.cant,0)} piezas</b>
       <button class="btn" data-a="csv">⤓ Excel (CSV)</button>${S.permisos.editar?`<button class="btn" data-a="lote">${lote?'Cancelar selección':'Editar en lote'}</button>`:''}</div>
     ${lote?`<div class="card row2" style="background:color-mix(in srgb,var(--inv) 8%,var(--surface))"><b style="flex:1">${lote.size} seleccionados · toca para marcar</b><button class="btn" data-a="lote-todo">Marcar todos</button><button class="btn dk" data-a="lote-ok" ${lote.size?'':'disabled'}>Cambiar…</button></div>`:''}
     <div class="lst">${lst.map(itemHTML).join('') || vacio()}</div>`;
+}
+/* foto de gaveta: general o por sección (se nombra al subirla) */
+let GFDATA = '';
+function addGavFoto(){
+  GFDATA = '';
+  const el = hoja(`<h2>Foto de la gaveta</h2><div class="sub">Una foto general de toda la gaveta, o una por sección (ej. "Sección 1: arriba").</div>
+    <label>Nombre</label><input id="gfn" value="General" placeholder="General o Sección 1">
+    <div class="row2"><label class="btn fbtn">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden data-gff></label><label class="btn fbtn">🖼 Galería<input type="file" accept="image/*" hidden data-gff></label></div>
+    <div id="gfp"></div><div class="err" id="fe"></div><div class="acts"><button data-x>Cancelar</button><button class="btn dk" id="gfok">Guardar foto</button></div>`, async (e, el) => {
+      if(!e.target.closest('#gfok')) return;
+      if(!GFDATA) return el.querySelector('#fe').textContent = 'Elige una foto.';
+      const b = e.target.closest('#gfok'); b.disabled = true;
+      try{
+        const id = await subirFoto(GFDATA);
+        const r = await api('gfoto', {method:'POST', body: JSON.stringify({gaveta: gavFoto, foto: id, nombre: el.querySelector('#gfn').value.trim() || 'General'})});
+        S.gfotos[gavFoto] = r.fotos; el.remove(); toast('Foto de gaveta guardada'); pintar();
+      }catch(err){ el.querySelector('#fe').textContent = err.message; b.disabled = false; }
+    });
+  el.addEventListener('change', async e => {
+    const f = e.target.files?.[0]; if(!f) return;
+    try{ GFDATA = await comprimirImagen(f, {max: 1024, kb: 180}); el.querySelector('#gfp').innerHTML = `<img src="${GFDATA}" alt="" style="width:100%;border-radius:12px;max-height:220px;object-fit:contain">`; }
+    catch(err){ el.querySelector('#fe').textContent = 'No se pudo leer la foto.'; }
+  });
 }
 /* búsqueda visual: eliges la gaveta y ves las fotos de lo que hay ahí */
 function vFotos(){
   if(!gavFoto) return `<div class="sub2">¿En qué gaveta lo buscas?</div><div class="gav">${S.config.gavetas.map(g=>{ const n = S.items.filter(i=>i.gaveta===g.id).length;
     return `<button type="button" data-gf="${esc(g.id)}">${gavSVG(g,{alto:110})}<span>${esc(g.n)}</span><small>${n} material${n===1?'':'es'}</small></button>`; }).join('')}</div>`;
   const g = gav(gavFoto), lst = S.items.filter(i=>i.gaveta===gavFoto).sort((a,b)=>(!!b.foto - !!a.foto) || a.desc.localeCompare(b.desc));
-  return `<div class="row2" style="margin-bottom:10px"><button class="btn" data-gf="">‹ Gavetas</button><b style="flex:1">${esc(g?.n||'')} · ${lst.length}</b></div>
+  const fg = ((S.gfotos || {})[gavFoto]) || [];
+  const gal = `<div class="gfotos"><div class="gfh"><b>Fotos de la gaveta</b>${S.permisos.editar ? '<button type="button" class="btn" data-gfadd>＋ Foto</button>' : ''}</div>
+    <div class="gfl">${fg.map(f => `<figure><img loading="lazy" src="${fotoUrl(f.id)}" alt="" data-gfzoom="${esc(f.id)}"><figcaption>${esc(f.nombre)}${S.permisos.editar ? ` · <button type="button" data-gfdel="${esc(f.id)}">Quitar</button>` : ''}</figcaption></figure>`).join('') || '<div class="faint" style="font-size:13px">Todavía no hay foto general ni por sección. Una foto de toda la gaveta, o una por sección, sirve para ubicar varias piezas de un jalón.</div>'}</div></div>`;
+  return `<div class="row2" style="margin-bottom:10px"><button class="btn" data-gf="">‹ Gavetas</button><b style="flex:1">${esc(g?.n||'')} · ${lst.length}</b></div>${gal}
     <div class="mosaico">${lst.map(it=>`<button type="button" data-it="${esc(it.id)}">${it.foto?`<img loading="lazy" src="${fotoUrl(it.foto)}" alt="">`:`<span class="sinf">${ico('caja')}<em>Sin foto</em></span>`}<b>${esc(it.desc)}</b><small>${esc(it.pn)} · ${it.cant} pzas</small></button>`).join('') || '<div class="empty">No hay material en esta gaveta.</div>'}</div>`;
 }
 let MOVS = null, MF = {tipo:'', q:''};
@@ -239,7 +269,7 @@ async function pintar(){
     $('out').innerHTML = vista==='inicio' ? vInicio() : vista==='buscar' ? vBuscar() : vista==='historial' ? await vHistorial() : vConfig();
   }catch(e){ $('out').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-async function cargar(){ const r = await api('estado'); S = r; $('btnCfg').hidden = !S.permisos.config; }
+async function cargar(){ const r = await api('estado'); S = r; S.gfotos = S.gfotos || {}; $('btnCfg').hidden = !S.permisos.config; }
 
 /* ---------- hojas (formularios) ---------- */
 function hoja(html, onClick){
@@ -382,6 +412,10 @@ $('out').addEventListener('click', async e => {
   const ln = e.target.closest('[data-linea]'); if(ln){ F.linea = ln.dataset.linea; return pintar(); }
   const mo = e.target.closest('[data-modo]'); if(mo){ modoBusq = mo.dataset.modo; return pintar(); }
   const gf = e.target.closest('[data-gf]'); if(gf){ gavFoto = gf.dataset.gf; pintar(); return window.scrollTo(0,0); }
+  if(e.target.closest('[data-gfadd]')) return addGavFoto();
+  const gz = e.target.closest('[data-gfzoom]'); if(gz) return verFoto(fotoUrl(gz.dataset.gfzoom));
+  const gd = e.target.closest('[data-gfdel]');
+  if(gd && confirm('¿Quitar esta foto de la gaveta?')){ try{ const r = await api('gfoto', {method:'POST', body: JSON.stringify({gaveta: gavFoto, quitar: gd.dataset.gfdel})}); S.gfotos[gavFoto] = r.fotos; pintar(); }catch(err){ alert(err.message); } return; }
   const ct = e.target.closest('[data-cont]'); if(ct) return formCont(ct.dataset.cont, ct.dataset.t);
   const it = e.target.closest('[data-it]');
   if(it){ if(lote){ lote.has(it.dataset.it) ? lote.delete(it.dataset.it) : lote.add(it.dataset.it); return pintar(); } return verItem(it.dataset.it); }
