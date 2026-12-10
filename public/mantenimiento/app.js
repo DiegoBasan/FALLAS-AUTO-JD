@@ -90,6 +90,11 @@ function bloqueHTML({b}){
     : `<img loading="lazy" src="${fotoUrl(b.foto)}" alt="" data-zoom="${esc(b.foto)}">`;
   return `<figure class="fg">${media}${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ''}</figure>`;
 }
+/* notas van en su lista; fotos y videos van en una fila (2 o 3 lado a lado; más de 3 se deslizan) */
+function mediosHTML(extras){
+  const notas = extras.filter(x => x.b.t === 'nota'), med = extras.filter(x => x.b.t !== 'nota'), n = med.length;
+  return notas.map(bloqueHTML).join('') + (n ? `<div class="medios ${n > 3 ? 'many' : 'n' + n}">${med.map(bloqueHTML).join('')}</div>` : '');
+}
 function htmlEst(){
   const [, n, fam] = est(ID), bl = D.checklist?.bloques || [];
   const {pasos, intro} = pasosDe(bl);
@@ -114,7 +119,7 @@ function htmlEst(){
       <div class="stepcard ${listo ? 'hecho' : ''}">
         <div class="sn">Paso ${CUR + 1} de ${total}${listo ? ' · ✓ hecho' : ''}</div>
         <div class="stx">${esc(p.b.txt)}</div>
-        ${p.extras.length ? `<div class="medios">${p.extras.map(bloqueHTML).join('')}</div>` : ''}
+        ${mediosHTML(p.extras)}
         <div class="btnrow">
           <button class="btn" data-prev ${CUR === 0 ? 'disabled' : ''}>← Anterior</button>
           ${listo ? '<button class="btn" data-desmarcar>Desmarcar</button>' : '<button class="btn ok" data-hecho>✓ Hecho</button>'}
@@ -160,18 +165,21 @@ function siguienteSinHacer(pasos, k){
 }
 
 /* ---------- editor del checklist ---------- */
-let ED = null, kk = 0;
+let ED = null, kk = 0, INS = null;
+/* agrega un bloque donde toca el editor: después del bloque marcado con "＋ después" (o al final) */
+function meter(b){ const at = INS == null || INS >= ED.length ? ED.length : INS + 1; ED.splice(at, 0, b); INS = at; return b; }
 function editar(){
-  ED = (D.checklist?.bloques || []).map(b => ({k: ++kk, ...b}));
+  INS = null; ED = (D.checklist?.bloques || []).map(b => ({k: ++kk, ...b}));
   if(!ED.length) ED.push({k: ++kk, t:'paso', txt:''});
   document.body.classList.add('editing'); $('addbar').hidden = false; pintarEditor();
 }
-function salirEditor(){ ED = null; document.body.classList.remove('editing'); $('addbar').hidden = true; }
+function salirEditor(){ ED = null; INS = null; document.body.classList.remove('editing'); $('addbar').hidden = true; }
 function pintarEditor(){
   const [, n] = est(ID); let k = 0;
   $('out').innerHTML = `<div class="top"><button class="btn" data-cancelar>Cancelar</button><h1 style="font-size:18px">Checklist<small>${esc(n)}</small></h1><button class="btn dk" data-guardar>Guardar</button></div>
     <div class="faint" style="font-size:13px;margin:0 4px 12px">Cada <b>paso</b> es algo que se hace y se marca con ✓. Las <b>notas</b>, <b>fotos</b> y <b>videos</b> van debajo del paso al que pertenecen.</div>
-    ${ED.map((b, i) => `<div class="blk ${b.t === 'nota' ? 'nota2' : ''}" data-k="${b.k}"><div class="bh"><span class="btag">${b.t === 'paso' ? 'Paso ' + (++k) : b.t === 'nota' ? 'Nota' : b.video ? 'Video (bucle)' : 'Foto'}</span>${b.t !== 'foto' ? `<button class="chip" data-tg>${b.t === 'paso' ? 'Hacer nota' : 'Hacer paso'}</button>` : ''}
+    <div class="insbar">${INS == null ? 'Los bloques nuevos se agregan <b>al final</b>. Toca «＋ después» en un bloque para agregar debajo de él.' : `Los bloques nuevos se agregan <b>después del bloque ${INS + 1}</b>. <button class="chip" data-ins-clr>Volver al final</button>`}</div>
+    ${ED.map((b, i) => `<div class="blk ${b.t === 'nota' ? 'nota2' : ''} ${INS === i ? 'ins' : ''}" data-k="${b.k}"><div class="bh"><span class="btag">${b.t === 'paso' ? 'Paso ' + (++k) : b.t === 'nota' ? 'Nota' : b.video ? 'Video (bucle)' : 'Foto'}</span>${b.t !== 'foto' ? `<button class="chip" data-tg>${b.t === 'paso' ? 'Hacer nota' : 'Hacer paso'}</button>` : ''}<button class="chip" data-ins>${INS === i ? '✓ aquí' : '＋ después'}</button>
       <div class="bact"><button data-mv="-1" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button><button data-mv="1" ${i === ED.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button><button data-del aria-label="Borrar">🗑</button></div></div>
       ${b.t === 'foto' ? (b.video ? `<video src="${b.prev || fotoUrl(b.foto)}" autoplay muted loop playsinline></video>` : `<img src="${b.prev || fotoUrl(b.foto)}" alt="">`) + (b.sub ? `<div class="up">${b.sub === 'error' ? 'No se subió · <button class="chip" data-retry>Reintentar</button>' : 'Subiendo…'}</div>` : '') + `<input data-cap placeholder="Pie de foto (opcional)" value="${esc(b.cap || '')}">`
         : `<textarea data-txt rows="2" placeholder="${b.t === 'paso' ? 'Qué se hace: ej. Limpiar los pogos con alcohol isopropílico' : 'Algo importante: cuidado, valor, herramienta…'}">${esc(b.txt || '')}</textarea>`}</div>`).join('')}
@@ -191,9 +199,9 @@ async function agregarArchivo(file){
   if(file.type.startsWith('video/')){
     toast('Comprimiendo el video en bucle… tarda lo que dura el clip');
     const data = await comprimirVideo(file);
-    const b = {k: ++kk, t:'foto', video: true, prev: data, cap: ''}; ED.push(b); pintarEditor(); await subir(b);
+    const b = meter({k: ++kk, t:'foto', video: true, prev: data, cap: ''}); pintarEditor(); await subir(b);
   } else {
-    const b = {k: ++kk, t:'foto', prev: await comprimirImagen(file, {max: 1100, kb: 200}), cap: ''}; ED.push(b); await subir(b);
+    const b = meter({k: ++kk, t:'foto', prev: await comprimirImagen(file, {max: 1100, kb: 200}), cap: ''}); await subir(b);
   }
 }
 async function guardar(){
@@ -249,8 +257,10 @@ $('out').addEventListener('click', async e => {
   if(ED){
     if(g('[data-cancelar]')){ if(confirm('¿Salir sin guardar los cambios del checklist?')){ salirEditor(); ruta(); } return; }
     if(g('[data-guardar]')) return guardar();
+    if(g('[data-ins-clr]')){ INS = null; return pintarEditor(); }
     const b = bloque(t); if(!b) return; const i = ED.indexOf(b);
-    if(x = g('[data-mv]')){ const j = i + +x.dataset.mv; [ED[i], ED[j]] = [ED[j], ED[i]]; return pintarEditor(); }
+    if(g('[data-ins]')){ INS = INS === i ? null : i; return pintarEditor(); }
+    if(x = g('[data-mv]')){ const j = i + +x.dataset.mv; [ED[i], ED[j]] = [ED[j], ED[i]]; INS = null; return pintarEditor(); }
     if(g('[data-tg]')){ b.t = b.t === 'paso' ? 'nota' : 'paso'; return pintarEditor(); }
     if(g('[data-retry]')) return subir(b);
     if(x = g('[data-del]')){ const vacio = b.t !== 'foto' && !(b.txt || '').trim();
@@ -293,7 +303,7 @@ $('out').addEventListener('input', e => {
 });
 $('addbar').addEventListener('click', e => {
   const b = e.target.closest('[data-add]'); if(!b) return;
-  if(b.dataset.add === 'txt'){ ED.push({k: ++kk, t:'paso', txt:''}); pintarEditor(); const ts = $('out').querySelectorAll('textarea'); const tl = ts[ts.length - 1]; tl && (tl.focus(), tl.scrollIntoView({block:'center', behavior:'smooth'})); }
+  if(b.dataset.add === 'txt'){ const nb = meter({k: ++kk, t:'paso', txt:''}); pintarEditor(); const tl = $('out').querySelector(`[data-k="${nb.k}"] textarea`); tl && (tl.focus(), tl.scrollIntoView({block:'center', behavior:'smooth'})); }
   else $({cam:'camIn', vid:'vidIn', lib:'libIn'}[b.dataset.add]).click();
 });
 ['camIn', 'vidIn', 'libIn'].forEach(id => $(id).addEventListener('change', async e => {
