@@ -21,7 +21,7 @@ const TIPOS_MAIN = [['Lente','/mrb/img/pieza-lente.png'], ['Lens adapter','/mrb/
 const OTROS_TIPOS = ['Housing', 'Serializer', 'Otro'];
 const MAPA_ORDEN = ['TL', 'TR', 'CE', 'BL', 'BR'];
 
-let REG = [], CAT = null, PER = 30, LIN = '', YO = null, ACTIVO = null, PV = {fila:'falla', col:'linea', val:'piezas'}, OK_PREV = false;
+let REG = [], CAT = null, PER = 30, VISTA = 'scrap', LIN = '', YO = null, ACTIVO = null, PV = {fila:'falla', col:'linea', val:'piezas'}, OK_PREV = false;
 
 /* ---------- formulario (hoja) ---------- */
 function nuevoF(){
@@ -159,7 +159,8 @@ async function enviar(){
 /* ---------- datos del periodo ---------- */
 const enRango = (r, dias) => !dias || (Date.now() - r.t) <= dias * 864e5;
 const enLinea = r => !LIN || r.linea === LIN;
-function periodo(){ return REG.filter(r => enRango(r, PER) && enLinea(r)); }
+/* vista: 'scrap' = piezas tiradas validadas de MRB; 'falla' = solo fallas SFR de las máquinas (análisis, no scrap) */
+function periodo(){ return REG.filter(r => enRango(r, PER) && enLinea(r) && (VISTA === 'scrap' || r.falla === 'SFR')); }
 /* periodo anterior de igual largo, para comparar la tendencia */
 function anterior(){
   if(!PER) return [];
@@ -255,10 +256,20 @@ function tendenciaDias(lst){
 
 /* ---------- pintado del tablero ---------- */
 function pintarPeriodos(){
+  $('vista').innerHTML = [['scrap', 'Scrap validado'], ['falla', 'Análisis de falla · SFR']].map(([k, t]) => `<button type="button" data-vista="${k}" class="${VISTA === k ? 'on' : ''}">${t}</button>`).join('');
   $('per').innerHTML = [[7, '7 días'], [30, '30 días'], [90, '90 días'], [180, '6 meses'], [0, 'Todo']].map(([d, t]) => `<button type="button" data-per="${d}" class="${PER === d ? 'on' : ''}">${t}</button>`).join('');
   $('linF').innerHTML = '<option value="">Todas las líneas</option>' + CAT.lineas.map(l => `<option ${l === LIN ? 'selected' : ''}>${esc(l)}</option>`).join('');
 }
 function pintarKpis(lst){
+  if(VISTA === 'falla'){
+    const pz = r => r.piezas.length, tot = lst.reduce((a, r) => a + pz(r), 0), por = l => lst.filter(r => r.linea === l).reduce((a, r) => a + pz(r), 0);
+    $('kpis').innerHTML = `
+      <div class="kpi"><span>Fallas SFR</span><b>${tot}</b><small>${lst.length} registros · ${PER ? 'últimos ' + PER + ' días' : 'todo'}</small></div>
+      <div class="kpi"><span>Scorpion</span><b>${tot ? Math.round(por('Scorpion') / tot * 100) : 0}%</b><small>${por('Scorpion')} piezas</small></div>
+      <div class="kpi"><span>Moose</span><b>${tot ? Math.round(por('Moose') / tot * 100) : 0}%</b><small>${por('Moose')} piezas</small></div>
+      <div class="kpi"><span>Otras máquinas</span><b>${tot ? Math.round((tot - por('Scorpion') - por('Moose')) / tot * 100) : 0}%</b><small>ELK, Gecko, Infurrow, Badger</small></div>`;
+    return;
+  }
   const piezas = lst.reduce((a, r) => a + r.piezas.length, 0);
   const sfr = lst.filter(r => r.falla === 'SFR').reduce((a, r) => a + r.piezas.length, 0);
   const sc = lst.filter(r => r.linea === 'Scorpion').reduce((a, r) => a + r.piezas.length, 0);
@@ -282,11 +293,13 @@ function pintarTablero(){
   const sem = semanal(lst);
   $('cTend').innerHTML = `<h3>Piezas por día y turno</h3><div class="sub">Cada barra es un día. La noche cuenta para el día en que empezó.</div>
     <div class="leg"><span><i style="background:var(--t420)"></i>420 (L–J día)</span><span><i style="background:var(--t421)"></i>421 (L–J noche)</span><span><i style="background:var(--t422)"></i>422 (V–D)</span></div>${tendenciaDias(lst)}`;
-  $('cPare').innerHTML = `<h3>Pareto de fallas</h3><div class="sub">Piezas por falla y % acumulado</div>${pareto(lst)}`;
+  $('cPare').innerHTML = VISTA === 'falla'
+    ? `<h3>SFR por línea y modelo</h3><div class="sub">Piezas de SFR por máquina</div>${barras(cuenta(lst, r => [[r.linea + (r.modelo ? ' ' + r.modelo : ''), r.piezas.length]]))}`
+    : `<h3>Pareto de fallas</h3><div class="sub">Piezas por falla y % acumulado</div>${pareto(lst)}`;
   $('cMapa').innerHTML = `<h3>Mapa de targets</h3><div class="sub">Dónde cae la lente${LIN ? ' · ' + esc(LIN) : ''}</div>${mapaTargets(lst)}`;
   $('cSem').innerHTML = `<h3>Piezas por semana</h3><div class="sub">Scorpion SFR, Moose SFR y otras</div>${sem.barras}`;
   $('cDin').innerHTML = `<h3>Dinero por semana</h3><div class="sub">Scorpion SFR · lente ${money(PRECIO_LENTE())} por pieza</div>${sem.dinero}`;
-  $('cLin').innerHTML = `<h3>Piezas por línea</h3><div class="sub">Moose, Scorpion, ELK, Gecko, Infurrow, Badger</div>${barras(cuenta(lst, r => [[r.linea, r.piezas.length]]))}`;
+  $('cLin').innerHTML = `<h3>${VISTA === 'falla' ? 'SFR por máquina' : 'Piezas por línea'}</h3><div class="sub">Moose, Scorpion, ELK, Gecko, Infurrow, Badger</div>${barras(cuenta(lst, r => [[r.linea, r.piezas.length]]))}`;
   $('cSc').innerHTML = `<h3>Scorpion: enfoque y target</h3><div class="sub">Solo SFR de Scorpion</div>${barras(cuenta(lst.filter(r => r.linea === 'Scorpion' && r.falla === 'SFR'), r => [[`${r.enfoque} · ${r.target}`, r.piezas.length]]))}`;
   $('cMo').innerHTML = `<h3>Moose: foco y target</h3><div class="sub">Solo SFR de Moose (siempre BF)</div>${barras(cuenta(lst.filter(r => r.linea === 'Moose' && r.falla === 'SFR'), r => [[`${r.foco} · ${r.target}`, r.piezas.length]]))}`;
   $('cPers').innerHTML = `<h3>¿Quién lo registró?</h3><div class="sub">Piezas por persona</div>${barras(cuenta(lst, r => [[r.nombre, r.piezas.length]]))}`;
@@ -386,6 +399,7 @@ document.addEventListener('click', async e => {
   if(g('#btnRef')){ const b = g('#btnRef'); b.disabled = true; try{ await cargar(); toast('Tablero actualizado'); }catch(err){ toast(err.message); } finally{ b.disabled = false; } return; }
   if(g('#btnXls')){ bajarExcel(); return; }
   if(x = g('[data-per]')){ PER = +x.dataset.per; pintarTodo(); return; }
+  if(x = g('[data-vista]')){ VISTA = x.dataset.vista; pintarTodo(); return; }
   if(x = g('[data-linea]')){ F = nuevoF(); F.linea = x.dataset.linea; pintarForm(); return; }
   if(x = g('[data-modelo]')){ F.modelo = x.dataset.modelo; pintarForm(); return; }
   if(x = g('[data-falla]')){ F.falla = x.dataset.falla; F.enfoque = ''; F.foco = ''; F.target = ''; pintarForm(); return; }

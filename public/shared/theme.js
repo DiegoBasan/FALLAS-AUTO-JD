@@ -22,7 +22,15 @@
   document.documentElement.dataset.theme=get();
   /* modo de diseño: "normal" (el de siempre) o "test" (diseño corporativo: barra superior azul Jabil).
      Se elige en Cuenta; se guarda en este navegador. */
-  try{ if(localStorage.getItem('jd_modo')!=='normal') document.documentElement.classList.add('modo-test'); }catch(e){}
+  /* Lo decide el administrador (servidor: config.diseno). Aquí queda una copia; por defecto Test. */
+  var MODO='test'; try{ MODO = localStorage.getItem('jd_modo')==='normal' ? 'normal' : 'test'; }catch(e){}
+  if(MODO==='test') document.documentElement.classList.add('modo-test');
+  try{ if(!/^\/(login|api)(\/|$)/.test(location.pathname)) fetch('/api/yo',{credentials:'same-origin'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    if(!j || !j.diseno || j.diseno===MODO) return;
+    try{ localStorage.setItem('jd_modo', j.diseno); }catch(e){}
+    if(!sessionStorage.getItem('jd_modo_rec')){ sessionStorage.setItem('jd_modo_rec','1'); location.reload(); }
+    else sessionStorage.removeItem('jd_modo_rec');
+  }).catch(function(){}); }catch(e){}
   if(document.head) barra(get()); else document.addEventListener('DOMContentLoaded', function(){ barra(get()); });
   document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-theme-toggle]'); if(b){ e.preventDefault(); toggle(); } });
   document.addEventListener('DOMContentLoaded',paint);

@@ -105,7 +105,16 @@ export default async (req: Request, context: Context) => {
     const u = await getUsuario(s.num);
     if (!u || !u.activo) { context.cookies.delete({ name: COOKIE, path: "/" }); return err("Tu acceso ya no está activo.", 401); }
     const cfg = (await st("config").get("procNiveles", { type: "json" })) || {};
-    return json({ yo: { num: s.num, nombre: s.nombre, nivel: s.nivel, rango: rango(s.nivel), adm: admin }, procNiveles: cfg, prueba: esPrueba() });
+    const diseno = ((await st("config").get("diseno", { type: "json" })) as any)?.modo || "test";
+    return json({ yo: { num: s.num, nombre: s.nombre, nivel: s.nivel, rango: rango(s.nivel), adm: admin }, procNiveles: cfg, prueba: esPrueba(), diseno });
+  }
+
+  if (r0 === "diseno" && M === "POST") {   // modo de diseño para todos: solo el admin con su contraseña
+    if (!admin) return err("Solo el administrador (con su contraseña) cambia el modo de diseño.", 403);
+    const { modo } = await body();
+    if (modo !== "test" && modo !== "normal") return err("Modo no válido.", 400);
+    await st("config").setJSON("diseno", { modo });
+    return json({ ok: true, diseno: modo });
   }
 
   if (r0 === "cambiar-pin" && M === "POST") {
