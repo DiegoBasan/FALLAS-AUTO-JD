@@ -121,8 +121,10 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
       else {
         const foto = txt(d.foto, 60).replace(/[^\w-]/g, "");
         if (!foto) return err("Falta la foto.");
-        lista.push({ id: foto, nombre: txt(d.nombre, 60) || "General", t: Date.now(), por: s.nombre });
-        all[gid] = lista.slice(-40);
+        const general = !!d.general;   /* la foto general de la gaveta es una sola: la nueva reemplaza a la anterior */
+        const base2 = general ? lista.filter(x => !x.general) : lista;
+        base2.push({ id: foto, nombre: general ? "General" : (txt(d.nombre, 60) || "Sección"), general, t: Date.now(), por: s.nombre });
+        all[gid] = base2.slice(-40);
       }
       await st().setJSON("gfotos", all);
       return json({ ok: true, fotos: all[gid] || [] });

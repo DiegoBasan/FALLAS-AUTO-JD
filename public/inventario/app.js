@@ -210,10 +210,10 @@ function vBuscar(){
 }
 /* foto de gaveta: general o por sección (se nombra al subirla) */
 let GFDATA = '';
-function addGavFoto(){
+function addGavFoto(general = false){
   GFDATA = '';
-  const el = hoja(`<h2>Foto de la gaveta</h2><div class="sub">Una foto general de toda la gaveta, o una por sección (ej. "Sección 1: arriba").</div>
-    <label>Nombre</label><input id="gfn" value="General" placeholder="General o Sección 1">
+  const el = hoja(`<h2>${general ? 'Foto general de la gaveta' : 'Foto por sección'}</h2><div class="sub">${general ? 'Una sola foto de toda la gaveta. Si subes otra, reemplaza a esta.' : 'Una foto de una parte de la gaveta (ej. "Sección 1: arriba"). Puedes subir varias.'}</div>
+    ${general ? '' : '<label>Nombre de la sección</label><input id="gfn" placeholder="Sección 1: arriba">'}
     <div class="row2"><label class="btn fbtn">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden data-gff></label><label class="btn fbtn">🖼 Galería<input type="file" accept="image/*" hidden data-gff></label></div>
     <div id="gfp"></div><div class="err" id="fe"></div><div class="acts"><button data-x>Cancelar</button><button class="btn dk" id="gfok">Guardar foto</button></div>`, async (e, el) => {
       if(!e.target.closest('#gfok')) return;
@@ -221,7 +221,7 @@ function addGavFoto(){
       const b = e.target.closest('#gfok'); b.disabled = true;
       try{
         const id = await subirFoto(GFDATA);
-        const r = await api('gfoto', {method:'POST', body: JSON.stringify({gaveta: gavFoto, foto: id, nombre: el.querySelector('#gfn').value.trim() || 'General'})});
+        const r = await api('gfoto', {method:'POST', body: JSON.stringify({gaveta: gavFoto, foto: id, general, nombre: general ? 'General' : (el.querySelector('#gfn')?.value.trim() || 'Sección')})});
         S.gfotos[gavFoto] = r.fotos; el.remove(); toast('Foto de gaveta guardada'); pintar();
       }catch(err){ el.querySelector('#fe').textContent = err.message; b.disabled = false; }
     });
@@ -236,9 +236,10 @@ function vFotos(){
   if(!gavFoto) return `<div class="sub2">¿En qué gaveta lo buscas?</div><div class="gav">${S.config.gavetas.map(g=>{ const n = S.items.filter(i=>i.gaveta===g.id).length;
     return `<button type="button" data-gf="${esc(g.id)}">${gavSVG(g,{alto:110})}<span>${esc(g.n)}</span><small>${n} material${n===1?'':'es'}</small></button>`; }).join('')}</div>`;
   const g = gav(gavFoto), lst = S.items.filter(i=>i.gaveta===gavFoto).sort((a,b)=>(!!b.foto - !!a.foto) || a.desc.localeCompare(b.desc));
-  const fg = ((S.gfotos || {})[gavFoto]) || [];
-  const gal = `<div class="gfotos"><div class="gfh"><b>Fotos de la gaveta</b>${S.permisos.editar ? '<button type="button" class="btn" data-gfadd>＋ Foto</button>' : ''}</div>
-    <div class="gfl">${fg.map(f => `<figure><img loading="lazy" src="${fotoUrl(f.id)}" alt="" data-gfzoom="${esc(f.id)}"><figcaption>${esc(f.nombre)}${S.permisos.editar ? ` · <button type="button" data-gfdel="${esc(f.id)}">Quitar</button>` : ''}</figcaption></figure>`).join('') || '<div class="faint" style="font-size:13px">Todavía no hay foto general ni por sección. Una foto de toda la gaveta, o una por sección, sirve para ubicar varias piezas de un jalón.</div>'}</div></div>`;
+  const fg = [...(((S.gfotos || {})[gavFoto]) || [])].sort((a, b) => (!!b.general - !!a.general) || (a.t - b.t));
+  const hayGen = fg.some(f => f.general);
+  const gal = `<div class="gfotos"><div class="gfh"><b>Fotos de la gaveta</b>${S.permisos.editar ? `<span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-gfgen>${hayGen ? '↻ Cambiar general' : '＋ Foto general'}</button><button type="button" class="btn" data-gfadd>＋ Por sección</button></span>` : ''}</div>
+    <div class="gfl">${fg.map(f => `<figure class="${f.general ? 'gen' : ''}"><img loading="lazy" src="${fotoUrl(f.id)}" alt="" data-gfzoom="${esc(f.id)}"><figcaption>${f.general ? '<b>General</b>' : esc(f.nombre)}${S.permisos.editar ? ` · <button type="button" data-gfdel="${esc(f.id)}">Quitar</button>` : ''}</figcaption></figure>`).join('') || '<div class="faint" style="font-size:13px">Todavía no hay foto general ni por sección. Una foto de toda la gaveta, o una por sección, sirve para ubicar varias piezas de un jalón.</div>'}</div></div>`;
   return `<div class="row2" style="margin-bottom:10px"><button class="btn" data-gf="">‹ Gavetas</button><b style="flex:1">${esc(g?.n||'')} · ${lst.length}</b></div>${gal}
     <div class="mosaico">${lst.map(it=>`<button type="button" data-it="${esc(it.id)}">${it.foto?`<img loading="lazy" src="${fotoUrl(it.foto)}" alt="">`:`<span class="sinf">${ico('caja')}<em>Sin foto</em></span>`}<b>${esc(it.desc)}</b><small>${esc(it.pn)} · ${it.cant} pzas</small></button>`).join('') || '<div class="empty">No hay material en esta gaveta.</div>'}</div>`;
 }
@@ -412,7 +413,8 @@ $('out').addEventListener('click', async e => {
   const ln = e.target.closest('[data-linea]'); if(ln){ F.linea = ln.dataset.linea; return pintar(); }
   const mo = e.target.closest('[data-modo]'); if(mo){ modoBusq = mo.dataset.modo; return pintar(); }
   const gf = e.target.closest('[data-gf]'); if(gf){ gavFoto = gf.dataset.gf; pintar(); return window.scrollTo(0,0); }
-  if(e.target.closest('[data-gfadd]')) return addGavFoto();
+  if(e.target.closest('[data-gfadd]')) return addGavFoto(false);
+  if(e.target.closest('[data-gfgen]')) return addGavFoto(true);
   const gz = e.target.closest('[data-gfzoom]'); if(gz) return verFoto(fotoUrl(gz.dataset.gfzoom));
   const gd = e.target.closest('[data-gfdel]');
   if(gd && confirm('¿Quitar esta foto de la gaveta?')){ try{ const r = await api('gfoto', {method:'POST', body: JSON.stringify({gaveta: gavFoto, quitar: gd.dataset.gfdel})}); S.gfotos[gavFoto] = r.fotos; pintar(); }catch(err){ alert(err.message); } return; }

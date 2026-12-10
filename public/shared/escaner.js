@@ -17,12 +17,17 @@ const CSS = `
 .esc button{height:50px;border-radius:99px;border:0;font:inherit;font-weight:800;font-size:15.5px;cursor:pointer;padding:0 18px}
 .esc .ok{background:#fff;color:#111}.esc .no{background:rgba(255,255,255,.18);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .esc .err{background:rgba(229,72,77,.9);border-radius:12px;padding:10px 12px;font-size:14px}`;
-let puesto = false, zx = null;
-const cargarZX = () => zx || (zx = new Promise((ok, no) => {
-  if (window.ZXing) return ok(window.ZXing);
-  const s = document.createElement('script'); s.src = '/vendor/zxing-0.21.3.min.js'; s.onload = () => ok(window.ZXing); s.onerror = () => no(new Error('No se pudo cargar el lector'));
+let puesto = false, wz = null;
+/* lector de respaldo (iPhone y navegadores sin BarcodeDetector): zxing-cpp compilado a WASM (Apache 2.0).
+   Lee DataMatrix troquelado/punteado, que el ZXing en JS no leía. */
+const cargarZX = () => wz || (wz = new Promise((ok, no) => {
+  if (window.ZXingWASM) return ok(window.ZXingWASM);
+  const s = document.createElement('script'); s.src = '/vendor/zxing-wasm-reader.js';
+  s.onload = () => { try { window.ZXingWASM.setZXingModuleOverrides && window.ZXingWASM.setZXingModuleOverrides({ locateFile: f => '/vendor/' + f }); } catch (e) {} ok(window.ZXingWASM); };
+  s.onerror = () => no(new Error('No se pudo cargar el lector'));
   document.head.appendChild(s);
 }));
+const FMT_WASM = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'Code93', 'EAN-13', 'EAN-8', 'UPC-A', 'UPC-E', 'ITF', 'PDF417', 'Aztec', 'Codabar'];
 
 export const esCelular = () => matchMedia('(pointer: coarse)').matches;
 
@@ -64,17 +69,21 @@ async function crearLector(video, zoomDig = () => 1){
     ctx.drawImage(video, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cv.width, cv.height);
     return cv;
   };
-  let Z = null, lector = null;
+  /* códigos chicos: se amplían al doble y se pasan a gris con más contraste (así se leen los DataMatrix troquelados) */
   const zx = async src => {
-    if (!Z) {
-      Z = await cargarZX();
-      const hints = new Map(); hints.set(Z.DecodeHintType.TRY_HARDER, true);
-      if (Z.DecodeHintType.ALSO_INVERTED !== undefined) hints.set(Z.DecodeHintType.ALSO_INVERTED, true);
-      if (Z.BarcodeFormat) hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, ['QR_CODE','DATA_MATRIX','CODE_128','CODE_39','CODE_93','EAN_13','EAN_8','UPC_A','UPC_E','ITF','PDF_417','AZTEC','CODABAR'].filter(f => Z.BarcodeFormat[f] !== undefined).map(f => Z.BarcodeFormat[f]));
-      lector = new Z.MultiFormatReader(); lector.setHints(hints);
+    const W = await cargarZX();
+    const s = Math.min(2, 1600 / src.width), cv2 = document.createElement('canvas');
+    cv2.width = Math.round(src.width * s); cv2.height = Math.round(src.height * s);
+    const g2 = cv2.getContext('2d', { willReadFrequently: true }); g2.imageSmoothingEnabled = true;
+    g2.drawImage(src, 0, 0, cv2.width, cv2.height);
+    const d = g2.getImageData(0, 0, cv2.width, cv2.height), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const y = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      const c = Math.max(0, Math.min(255, (y - 128) * 1.6 + 128));
+      px[i] = px[i + 1] = px[i + 2] = c;
     }
-    try { return lector.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(src)))).getText(); }
-    catch (e) { return null; } finally { lector.reset(); }
+    try { const r = await W.readBarcodes(d, { formats: FMT_WASM, tryHarder: true }); return r.length ? r[0].text : null; }
+    catch (e) { return null; }
   };
   return async () => {
     if (!video.videoWidth) return null;

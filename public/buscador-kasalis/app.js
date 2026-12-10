@@ -183,7 +183,7 @@ let SES = {nivel:'operador', procNiveles:{}, adm:false};
 const visible = id => puedeVer(SES.procNiveles[id] || 'operador', SES.nivel);
 function procList(ids){
   ids = ids.filter(visible);
-  return `<div class="list">${ids.map(id=>{ const p = PROCS[id]; return `<div class="row" data-go="p/${id}"><b style="font-size:12px;color:var(--ink3)">${esc(p.estacion.split(' ')[0])}</b><span>${esc(p.titulo)}<small>${esc(p.permisos)}${p.pasos.length ? ' · '+p.pasos.length+' pasos' : ''}</small></span>${pinesHTML('p:'+id,'inl')}<span class="faint">›</span></div>`; }).join('')}</div>`;
+  return `<div class="list">${ids.map(id=>{ const p = PROCS[id]; return `<div class="row" data-go="p/${id}"><b style="font-size:12px;color:var(--ink3)">${esc(p.estacion.split(' ')[0])}</b><span>${esc(p.titulo)}<small>${esc(p.permisos)}${p.pasos.length ? ' · '+p.pasos.length+' pasos' : ''}</small></span><span class="faint">›</span></div>`; }).join('')}</div>`;
 }
 function guiasTab(){
   return `${sh('book','Guías del programa',1)}<div class="faint" style="margin:-6px 4px 10px;font-size:13px">Paso a paso de lo que se hace en el software de la Kasalis.</div>${procList(Object.keys(PROCS))}${LEYENDA}`;
@@ -191,7 +191,7 @@ function guiasTab(){
 function fallaView(id){
   const f = FALLAS.find(x=>x.id===id); if(!f) return homeView();
   const e = estDe(f.id);
-  return `${PINES.foto.has(f.id) ? `<div class="falta-foto">${CAM}<span>Falta al menos una foto de este proceso. Si la tienes, aporta con <b>＋ Aportar</b>.</span></div>` : ''}${PINES.info.has(f.id) ? `<div class="falta-foto info">${INFO_SVG}<span>Hay información pendiente de esta falla.</span></div>` : ''}<div class="head"><div class="k"><span class="tag">Kasalis</span> <span class="etag" style="--ic:${e[2]}">${esc(e[0])}</span>${pinesHTML(f.id,'inl')}</div><h2>${esc(f.titulo)}</h2><p>${esc(f.corto)}</p>${codeChips(f.codigos, true)}</div>
+  return `${PINES.foto.has(f.id) ? `<div class="falta-foto">${CAM}<span>Falta al menos una foto de este proceso. Si la tienes, aporta con <b>＋ Aportar</b>.</span></div>` : ''}${PINES.info.has(f.id) ? `<div class="falta-foto info">${INFO_SVG}<span>Hay información pendiente de esta falla.</span></div>` : ''}<div class="head"><div class="k"><span class="tag">Kasalis</span> <span class="etag" style="--ic:${e[2]}">${esc(e[0])}</span></div><h2>${esc(f.titulo)}</h2><p>${esc(f.corto)}</p>${codeChips(f.codigos, true)}</div>
     <div class="fv"><section>${sh('steps','Qué hacer, paso a paso',1)}${gflow(f)}${f.link?`<a class="link" href="${f.link.href}"><span>${esc(f.link.t)}</span><span class="faint">↗</span></a>`:''}${['vis233','dispensado'].includes(f.id)?`<div class="link" data-go="tools/linea"><span>🧮 Explicar la línea ARC / VIS de la máquina</span><span class="faint">›</span></div>`:''}</section>
     <aside>${causesHTML(f)}</aside></div>${LEYENDA}`;
 }
@@ -228,7 +228,7 @@ function procView(id){
   const p = PROCS[id]; if(!p) return homeView();
   if(!visible(id)) return `<div class="card"><div class="hint muted">Esta guía es para otro nivel de acceso.</div></div>`;
   const usa = FALLAS.filter(f=>f.flujo.some(s=>s.proc===id));
-  return `<div class="head"><div class="k"><span class="tag">Kasalis</span> ${esc(p.estacion)} · ${esc(p.permisos)}${pinesHTML('p:'+id,'inl')}</div><h2>${esc(p.titulo)}</h2><p>${esc(p.cuando)}</p></div>
+  return `<div class="head"><div class="k"><span class="tag">Kasalis</span> ${esc(p.estacion)} · ${esc(p.permisos)}</div><h2>${esc(p.titulo)}</h2><p>${esc(p.cuando)}</p></div>
     <div class="gflow-p" data-pid="${id}">${guideHTML(p, undefined, 'Pasos')}</div>${usa.length?`${sh('book','Se usa en')}${usa.map(f=>`<div class="link" data-go="f/${f.id}"><span>${esc(f.titulo)}</span><span class="faint">›</span></div>`).join('')}`:''}${LEYENDA}`;
 }
 function processView(key){

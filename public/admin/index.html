@@ -71,7 +71,7 @@ select,input.in{border:1px solid var(--line);border-radius:10px;padding:7px 9px;
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:12px;font-weight:700;z-index:50}
 .empty{padding:16px;color:var(--ink2)}
 </style></head><body><main>
-<div class="top"><h1>Panel de administración</h1><button class="round" data-theme-toggle data-bar></button></div>
+<div class="top"><h1>Panel de administración</h1><span style="display:flex;gap:8px;align-items:center"><button class="btn" id="cPinA" style="height:40px;padding:0 14px;font-size:14px">Cambiar contraseña</button><button class="round" data-theme-toggle data-bar></button></span></div>
 <nav class="tb" id="tabs">
   <button data-t="ap" class="on">Aportaciones <span class="ct" id="ctPend" hidden></span></button>
   <button data-t="ins">Instrucciones <span class="ct" id="ctIns" hidden></span></button>
@@ -229,5 +229,12 @@ $('out').addEventListener('click', async e => {
   if(row && t.matches('[data-reset]') && confirm('¿Reiniciar su contraseña? La próxima vez que entre creará una nueva.')){ await api('usuarios', {method:'POST', body: JSON.stringify({num: row.dataset.u, resetPin: true})}); toast('Contraseña reiniciada'); vUsuarios(); return; }
   if(t.id==='nivOk'){ const cfg = {}; $('out').querySelectorAll('[data-proc]').forEach(s=>cfg[s.dataset.proc] = s.value); await api('config', {method:'POST', body: JSON.stringify({procNiveles: cfg})}); toast('Accesos guardados'); }
 });
+$('cPinA').onclick = async () => {
+  const actual = prompt('Contraseña actual del panel'); if (actual === null) return;
+  const nueva = prompt('Nueva contraseña (mínimo 4 caracteres)'); if (!nueva) return;
+  const r = await fetch('/api/cambiar-pin', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({actual, nueva})});
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) toast('Contraseña cambiada'); else alert(j.error || 'No se pudo cambiar la contraseña');
+};
 pintar(); contarIns();
 </script></body></html>

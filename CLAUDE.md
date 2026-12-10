@@ -71,6 +71,12 @@ Kasalis `#FF7F66` · Gecko `#8B5CF6` · Moose `#F08C00` · Scorpion `#2F6BFF` ·
 - Permisos: retirar = cualquiera; agregar / entrada / editar / lote = técnico o más; eliminar y configuración = admin con contraseña confirmada.
 - Pruebas locales: `env -u NODE_OPTIONS INV_SIN_ETAG=1 ADMIN_NUM=9999 npx netlify-cli dev --offline` (el simulador local de Blobs no respeta `onlyIfMatch`; la puerta edge no carga por el certificado del proxy, la API sí).
 
+## Pines de edición (Kasalis) y escáner
+- Pines solo en las **tarjetas** de fallas y de instrucciones (no en guías ni en encabezados): cámara = falta foto, círculo con "i" = info pendiente. Los marca solo el admin con contraseña (`POST /api/fotofalta` con `tipo: "foto" | "info"`; listas en Blobs `config` → `fotoFalta` / `infoFalla`). Helper: `public/shared/pines.js`. Switch "Mostrar pines de edición" arriba del inicio de Kasalis (admin): apagado → solo se ven los activos, sin tocarlos.
+- Escáner (`public/shared/escaner.js`): lector nativo (BarcodeDetector) si existe; si no, zxing-cpp en WASM (`public/vendor/zxing-wasm-reader.js` + `zxing_reader.wasm`, Apache 2.0). Lee DataMatrix punteado (el ZXing en JS no lo leía). Los cuadros se amplían ×2 y se pasan a gris con contraste antes de leer.
+- Inventario: foto **general** de gaveta (una por gaveta; la nueva reemplaza a la anterior, `general: true` en `gfotos`) y fotos por sección.
+- Contraseña del panel: se cambia en Cuenta → "Contraseña del panel" y en el encabezado de `/admin/` ("Cambiar contraseña"); ambos llaman `POST /api/cambiar-pin`.
+
 ## Créditos de Netlify (plan gratis: 300 al mes, si se acaban el sitio se pausa)
 - Cada deploy a producción = **15 créditos** → juntar cambios y publicar una sola vez; probar antes con `netlify dev`.
 - Ancho de banda 20 créditos/GB · cómputo 10 créditos/GB-hora · 2 créditos por cada 10,000 peticiones · formularios gratis.
