@@ -3,7 +3,7 @@
    Todo bajo /api/mant/*. Blobs "mant" (con "-prueba" fuera de producción, ver entorno.mts):
      est/<id>      → { checklist:{bloques, act, por}, ultimo:{t, num, nombre, hechos, total, nota}, etiqueta (t de vencimiento), backup:{t, num, nombre} }
      h/<id>/<t36>  → historial { tipo: mant | backup | checklist, t, num, nombre, ... }
-   Permisos: ver, marcar y terminar mantenimiento, registrar backup = cualquiera con cuenta · editar checklist = ingeniero o más. */
+   Permisos: ver, marcar, terminar, registrar backup y agregar notas con foto o video = cualquiera con cuenta · editar checklist = técnico o más (EDITA). */
 import { rango, type Sesion } from "./auth.mts";
 import { store } from "./entorno.mts";
 
@@ -42,10 +42,13 @@ async function historial(id: string, tipo: string, d: Record<string, unknown>, s
   const t = Date.now(); await st().setJSON(`h/${id}/${t.toString(36)}`, { tipo, t, num: s.num, nombre: s.nombre, ...d });
 }
 
+/* Nivel mínimo para editar checklists (pasos, notas, fotos y videos). Cambiar aquí si vuelve a ser solo ingeniería. */
+const EDITA = "tecnico";
+
 export async function mant(req: Request, ruta: string[], s: Sesion, admin: boolean): Promise<Response> {
   const [a, id] = ruta; const M = req.method;
   const body = async () => { try { return await req.json(); } catch { return {}; } };
-  const editor = admin || rango(s.nivel) >= rango("ingeniero");
+  const editor = admin || rango(s.nivel) >= rango(EDITA);
   try {
     if (a === "estado" && M === "GET") {   // resumen de todas las estaciones para la pantalla principal
       const est = await Promise.all(ESTACIONES.map(async e => { const d = await leer(e);
@@ -61,7 +64,7 @@ export async function mant(req: Request, ruta: string[], s: Sesion, admin: boole
       return json({ ...d, historial: hist, editor });
     }
     if (a === "checklist" && M === "POST") {
-      if (!editor) return err("Solo ingeniería puede editar el checklist.", 403);
+      if (!editor) return err("Tu nivel no puede editar el checklist.", 403);
       const b = await body();
       const bloques = (Array.isArray(b.bloques) ? b.bloques : []).slice(0, 150).map((x: any) => {
         const t = ["paso", "nota", "foto"].includes(x?.t) ? x.t : "paso";
@@ -107,7 +110,7 @@ export async function mant(req: Request, ruta: string[], s: Sesion, admin: boole
       const txt = String(b.txt || "").trim().slice(0, 1000);
       const foto = /^[\w-]{4,80}$/.test(String(b.foto || "")) ? String(b.foto) : "";
       if (!txt && !foto) return err("Escribe una nota o agrega una foto.");
-      await historial(id, "nota", { txt, foto }, s);
+      await historial(id, "nota", { txt, foto, video: !!b.video && !!foto }, s);
       return json({ ok: true });
     }
     return err("Ruta no encontrada.", 404);

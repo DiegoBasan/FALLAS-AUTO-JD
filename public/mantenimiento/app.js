@@ -67,7 +67,7 @@ async function vInicio(){
 }
 
 /* ---------- estación: flujo paso a paso ---------- */
-let D = null, ID = null, CHK = new Set(), CUR = 0, GO = false, NFOTO = null;
+let D = null, ID = null, CHK = new Set(), CUR = 0, GO = false, NFOTO = null, NVID = false;
 const llaveGo = () => `jd_mant_go_${ID}_${D?.checklist?.act || ''}`;
 function guardarGo(){ try{ localStorage.setItem(llaveGo(), GO ? '1' : ''); }catch(e){} }
 function leerGo(){ try{ GO = localStorage.getItem(llaveGo()) === '1'; }catch(e){ GO = false; } }
@@ -135,7 +135,7 @@ function htmlEst(){
     <h3 class="lb">Notas y fotos del mantenimiento</h3>
     <div class="notasec">
       <textarea id="nTxt" rows="2" placeholder="Qué se encontró, cambios, pendientes…"></textarea>
-      <div class="nfila"><label class="btn"><input type="file" id="nFoto" accept="image/*" hidden>📷 Foto</label>${NFOTO ? `<img class="nprev" src="${NFOTO}" alt=""><button class="chip" data-nofoto>Quitar foto</button>` : ''}<button class="btn dk" data-nota>Guardar nota</button></div>
+      <div class="nfila"><label class="btn"><input type="file" id="nFoto" accept="image/*,video/*" hidden>📷 Foto o video</label>${NFOTO ? (NVID ? `<video class="nprev" src="${NFOTO}" muted loop autoplay playsinline></video>` : `<img class="nprev" src="${NFOTO}" alt="">`) + '<button class="chip" data-nofoto>Quitar</button>' : ''}<button class="btn dk" data-nota>Guardar nota</button></div>
       <div class="err" id="nErr"></div>
     </div>
     <div class="acciones">${total && hechos === total
@@ -144,7 +144,7 @@ function htmlEst(){
       <button class="btn" data-backup>💾 Registrar backup de hoy</button></div>
     ${D.checklist?.plantilla ? '<p class="faint" style="font-size:12.5px;margin:10px 4px 0">Rutina base de Gecko (de Diego). Al guardar un checklist propio, reemplaza esta.</p>' : ''}
     ${D.checklist?.act ? `<p class="faint" style="font-size:12px;margin:10px 4px 0">Checklist actualizado por ${esc(D.checklist.por)} el ${fAnio(D.checklist.act)}</p>` : ''}
-    <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div>${x.tipo === 'nota' && x.foto ? `<img class="hfoto" src="${fotoUrl(x.foto)}" alt="" data-zoom="${esc(x.foto)}">` : ''}<b>${x.tipo === 'nota' ? '📝 ' + esc(x.txt || 'Foto') : x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
+    <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div>${x.tipo === 'nota' && x.foto ? (x.video ? `<video class="hfoto vloop" src="${fotoUrl(x.foto)}" muted loop autoplay playsinline></video>` : `<img class="hfoto" src="${fotoUrl(x.foto)}" alt="" data-zoom="${esc(x.foto)}">`) : ''}<b>${x.tipo === 'nota' ? '📝 ' + esc(x.txt || 'Foto') : x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
 }
 function repintar(){ $('out').innerHTML = htmlEst(); guardarCur(); }
 async function vEstacion(id){
@@ -229,13 +229,15 @@ async function guardarNota(){
   try{
     let foto = '';
     if(NFOTO){ const r = await fetch('/api/foto', {method:'POST', credentials:'same-origin', headers:{'content-type':'application/json'}, body: JSON.stringify({foto: NFOTO})}); const j = await r.json(); if(!r.ok) throw new Error(j.error || 'No se subió la foto'); foto = j.id; }
-    await api('nota/' + ID, {method:'POST', body: JSON.stringify({txt, foto})});
-    NFOTO = null; ESTADO = null; toast('Nota guardada'); D = await api('est/' + ID); repintar();
+    await api('nota/' + ID, {method:'POST', body: JSON.stringify({txt, foto, video: NVID && !!foto})});
+    NFOTO = null; NVID = false; ESTADO = null; toast('Nota guardada'); D = await api('est/' + ID); repintar();
   }catch(err){ $('nErr').textContent = err.message; }
 }
 $('out').addEventListener('change', async e => {
   if(e.target.id !== 'nFoto' || !e.target.files[0]) return;
-  NFOTO = await comprimirImagen(e.target.files[0], {max: 1100, kb: 200});
+  const f = e.target.files[0];
+  if(f.type.startsWith('video/')){ toast('Comprimiendo el video en bucle… tarda lo que dura el clip'); NFOTO = await comprimirVideo(f); NVID = true; }
+  else { NFOTO = await comprimirImagen(f, {max: 1100, kb: 200}); NVID = false; }
   repintar();
 });
 
@@ -260,7 +262,7 @@ $('out').addEventListener('click', async e => {
   if(g('[data-editar]')) return editar();
   if(g('[data-iniciar]')){ GO = true; guardarGo(); return repintar(); }
   if(g('[data-nota]')) return guardarNota();
-  if(g('[data-nofoto]')){ NFOTO = null; return repintar(); }
+  if(g('[data-nofoto]')){ NFOTO = null; NVID = false; return repintar(); }
   if(g('[data-hecho]')){ const {pasos} = pasosDe(D.checklist.bloques); const p = pasos[CUR]; if(!p) return;
     CHK.add(p.i); guardarChk(); CUR = siguienteSinHacer(pasos, CUR); return repintar(); }
   if(g('[data-desmarcar]')){ const {pasos} = pasosDe(D.checklist.bloques); const p = pasos[CUR]; if(!p) return;
