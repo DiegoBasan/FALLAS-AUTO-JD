@@ -80,6 +80,7 @@ function leerCur(){ try{ CUR = +localStorage.getItem(llaveCur()) || 0; }catch(e)
 /* pasos: cada "paso" arranca un paso y se lleva sus notas y fotos hasta el siguiente; lo de antes del primero es la introducción */
 function pasosDe(bl){
   const pasos = [], intro = []; let cur = null;
+  let nv = 0; bl.forEach(b => { b.vn = b.t === 'foto' && b.video ? ++nv : 0; });   /* número de video según el orden del flujo */
   bl.forEach((b, i) => { if(b.t === 'paso'){ cur = {i, b, extras: []}; pasos.push(cur); } else (cur ? cur.extras : intro).push({b, i}); });
   return {pasos, intro};
 }
@@ -88,7 +89,8 @@ function bloqueHTML({b}){
   const media = b.video
     ? `<video class="vloop" data-pausa src="${fotoUrl(b.foto)}" autoplay muted loop playsinline preload="auto"></video>`
     : `<img loading="lazy" src="${fotoUrl(b.foto)}" alt="" data-zoom="${esc(b.foto)}">`;
-  return `<figure class="fg">${media}${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ''}</figure>`;
+  const num = b.vn ? `<span class="vnum" aria-label="Video ${b.vn}">${b.vn}</span>` : '';
+  return `<figure class="fg"><div class="fgw">${num}${media}</div>${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ''}</figure>`;
 }
 /* notas van en su lista; fotos y videos van en una fila (2 o 3 lado a lado; más de 3 se deslizan) */
 function mediosHTML(extras){
@@ -151,11 +153,34 @@ function htmlEst(){
     ${D.checklist?.act ? `<p class="faint" style="font-size:12px;margin:10px 4px 0">Checklist actualizado por ${esc(D.checklist.por)} el ${fAnio(D.checklist.act)}</p>` : ''}
     <h3 class="lb">Historial</h3><div class="hist">${(D.historial || []).map(x => `<div>${x.tipo === 'nota' && x.foto ? (x.video ? `<video class="hfoto vloop" src="${fotoUrl(x.foto)}" muted loop autoplay playsinline></video>` : `<img class="hfoto" src="${fotoUrl(x.foto)}" alt="" data-zoom="${esc(x.foto)}">`) : ''}<b>${x.tipo === 'nota' ? '📝 ' + esc(x.txt || 'Foto') : x.tipo === 'mant' ? `✓ Mantenimiento (${x.hechos}/${x.total})` : x.tipo === 'backup' ? '💾 Backup' : x.tipo === 'etiqueta' ? `🏷 Etiqueta: vence ${x.fecha}` : '✎ Checklist editado'}${x.nota ? ' · ' + esc(x.nota) : ''}</b><span>${esc(x.nombre)} · ${fAnio(x.t)}</span></div>`).join('') || '<div><span>Sin registros todavía.</span></div>'}</div>`;
 }
-function repintar(){ $('out').innerHTML = htmlEst(); guardarCur(); }
+/* botón de "ver videos en orden" (solo si el checklist tiene videos) */
+function secBar(){
+  return (D.checklist?.bloques || []).some(b => b.t === 'foto' && b.video) ? `<div class="secbar"><button type="button" class="btn dk" data-secuencia>▶ Ver los videos en orden</button></div>` : '';
+}
+/* reproduce todos los videos del checklist uno tras otro, en el orden del flujo; al acabar, "Volver a reproducir" los deja en bucle */
+function abrirSecuencia(){
+  const vs = (D.checklist?.bloques || []).filter(b => b.t === 'foto' && b.video);
+  if(!vs.length) return;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:95;background:#000;color:#fff;display:grid;grid-template-rows:auto minmax(0,1fr) auto';
+  d.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px"><b class="sl" style="font-size:15px"></b><button type="button" data-cerrar aria-label="Cerrar" style="width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:20px;font-weight:800;color:#111">✕</button></div>
+    <div style="display:grid;place-items:center;min-height:0;padding:0 12px"><video playsinline muted autoplay style="max-width:100%;max-height:100%;border-radius:14px"></video></div>
+    <div style="padding:12px 14px calc(18px + env(safe-area-inset-bottom));text-align:center"><div class="cp" style="font-size:14px;min-height:20px;margin-bottom:10px;color:#ddd"></div><button type="button" class="btn big" data-bucle hidden style="background:#fff;color:#111;border-color:#fff">↻ Volver a reproducir (en bucle)</button></div>`;
+  const v = d.querySelector('video'), sl = d.querySelector('.sl'), cp = d.querySelector('.cp'), re = d.querySelector('[data-bucle]');
+  const poner = (k, bucle) => { const b = vs[k]; sl.textContent = `Video ${b.vn} · ${k + 1} de ${vs.length}`; cp.textContent = b.cap || ''; v.loop = !!bucle; re.hidden = true;
+    v.src = fotoUrl(b.foto); v.play().catch(() => {}); };
+  let k = 0;
+  v.addEventListener('ended', () => { if(v.loop) return; if(k < vs.length - 1){ k++; poner(k, false); } else { re.hidden = false; } });
+  re.onclick = () => { k = 0; poner(0, true); };
+  d.addEventListener('click', e => { if(e.target.closest('[data-cerrar]')){ v.pause(); d.remove(); } });
+  document.body.appendChild(d);
+  poner(0, false);
+}
+function repintar(){ $('out').innerHTML = htmlEst() + secBar(); guardarCur(); }
 async function vEstacion(id){
   if(!est(id)) return vInicio();
   ID = id; D = await api('est/' + id); EDITOR = D.editor; leerChk(); leerCur(); leerGo();
-  return htmlEst();
+  return htmlEst() + secBar();
 }
 /* siguiente paso sin hacer, a partir del actual (y si no hay, desde el principio) */
 function siguienteSinHacer(pasos, k){
@@ -350,6 +375,7 @@ function verFoto(src){ const d = document.createElement('div'); d.style.cssText 
 $('out').addEventListener('click', async e => {
   const t = e.target, g = s => t.closest(s); let x;
   if(x = g('video[data-pausa]')){ x.paused ? x.play() : x.pause(); return; }
+  if(g('[data-secuencia]')) return abrirSecuencia();
   if(ED){
     if(g('[data-cancelar]')){ if(confirm('¿Salir sin guardar los cambios del checklist?')){ salirEditor(); ruta(); } return; }
     if(g('[data-guardar]')) return guardar();
@@ -433,6 +459,14 @@ $('addbar').addEventListener('click', e => {
   const fs = [...e.target.files]; e.target.value = '';
   for(const file of fs){ try{ await agregarArchivo(file); }catch(err){ toast(err.message || 'No se pudo usar el archivo'); } }
 }));
+/* en el editor se pueden pegar fotos o videos copiados (portapapeles): se agregan en el lugar de + */
+document.addEventListener('paste', async e => {
+  if(!ED) return;
+  const fs = [...(e.clipboardData?.files || [])].filter(f => /^(image|video)\//.test(f.type));
+  if(!fs.length) return;
+  e.preventDefault();
+  for(const f of fs){ try{ await agregarArchivo(f); }catch(err){ toast(err.message || 'No se pudo pegar el archivo'); } }
+});
 addEventListener('beforeunload', e => { if(ED){ e.preventDefault(); e.returnValue = ''; } });
 
 async function ruta(){

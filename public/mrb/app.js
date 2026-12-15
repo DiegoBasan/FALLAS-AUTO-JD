@@ -7,6 +7,34 @@ import {comprimirImagen} from '/shared/comprimir.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* copiar un número de serie (toque en el registro) */
+function copiar(v){
+  const ok = () => toast('Copiado: ' + v);
+  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(v).then(ok, () => fallbackCopiar(v, ok));
+  fallbackCopiar(v, ok);
+}
+function fallbackCopiar(v, ok){ const t = document.createElement('textarea'); t.value = v; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); ok(); }catch(err){ toast('No se pudo copiar'); } t.remove(); }
+/* visor de la papeleta: cabe en la pantalla; pellizco para acercar, arrastrar para mover, doble toque para acercar/alejar */
+function abrirVisor(src){
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);overflow:hidden;touch-action:none;user-select:none';
+  d.innerHTML = `<img alt="Papeleta" draggable="false" src="${src}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:center;-webkit-user-drag:none;pointer-events:none"><button type="button" aria-label="Cerrar" style="position:absolute;top:12px;right:12px;z-index:2;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:20px;font-weight:800;color:#111">✕</button><div style="position:absolute;left:0;right:0;bottom:12px;text-align:center;color:#fff;font:600 12px system-ui">Pellizca para acercar · doble toque para acercar / alejar</div>`;
+  const img = d.querySelector('img'); let z = 1, px = 0, py = 0, ptr = new Map(), base = null, last = 0;
+  const pinta = () => { img.style.transform = `translate(${px}px,${py}px) scale(${z})`; };
+  const dist = () => { const [a, b] = [...ptr.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  d.addEventListener('pointerdown', e => { ptr.set(e.pointerId, {x: e.clientX, y: e.clientY}); d.setPointerCapture?.(e.pointerId);
+    if(ptr.size === 2) base = {z, d: dist()}; const now = Date.now(); if(ptr.size === 1 && now - last < 300){ z = z > 1 ? 1 : 2.5; px = py = 0; pinta(); } last = now; });
+  d.addEventListener('pointermove', e => { if(!ptr.has(e.pointerId)) return; const p = ptr.get(e.pointerId), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if(ptr.size === 2 && base){ z = Math.max(1, Math.min(5, base.z * dist() / base.d)); }
+    else if(z > 1){ px += dx; py += dy; }
+    pinta(); });
+  const fin = e => { ptr.delete(e.pointerId); if(ptr.size < 2) base = null; if(ptr.size === 0 && z <= 1){ px = py = 0; pinta(); } };
+  d.addEventListener('pointerup', fin); d.addEventListener('pointercancel', fin);
+  d.addEventListener('wheel', e => { e.preventDefault(); z = Math.max(1, Math.min(5, z * (e.deltaY < 0 ? 1.15 : 1/1.15))); if(z === 1){ px = py = 0; } pinta(); }, {passive: false});
+  d.addEventListener('touchmove', e => e.stopPropagation(), {passive: false});
+  d.addEventListener('click', e => { if(e.target.closest('button')) d.remove(); });   /* cierra con ✕ (un toque en el fondo no cierra: no estorba al doble toque) */
+  document.body.appendChild(d);
+}
 const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); };
 const fotoUrl = id => `/api/foto/${encodeURIComponent(id)}`;
 const money = n => '$' + (+n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -21,7 +49,7 @@ const TIPOS_MAIN = [['Lente','/mrb/img/pieza-lente.png'], ['Lens adapter','/mrb/
 const OTROS_TIPOS = ['Housing', 'Serializer', 'Otro'];
 const MAPA_ORDEN = ['TL', 'TR', 'CE', 'BL', 'BR'];
 const PIEZAS_BASE = ['Lente', 'Lens adapter', 'Sensor'];
-const SIN_COD = ['Lente', 'Lens adapter'];          // en ELK no traen código: solo cantidad
+const SIN_COD = {ELK:['Lente','Lens adapter'], Scorpion:['Lens adapter'], Gecko:['Lens adapter']};   // sin código: solo cantidad
 const USA_TIPOS = [['Lente', '/mrb/img/pieza-lente.png'], ['Lens adapter', '/mrb/img/pieza-lens-adapter.png'], ['Sensor', '/mrb/img/pieza-sensor.png'], ['Otro', '']];
 let STREAM = null;
 
@@ -32,15 +60,17 @@ function nuevoF(){
   return {linea:'', modelo:'', falla:'', fallaTxt:'', enfoque:'', foco:'', target:'', fotoData:'', papeletaId:'', editKey:'',
     usa:{'Lente':true, 'Lens adapter':true, 'Sensor':false, 'Otro':false},   // qué piezas se usan (se marcan antes de escanear)
     qty:{'Lente':1, 'Lens adapter':1, 'Sensor':1}, ser:{'Lente':[''], 'Lens adapter':[''], 'Sensor':['']},
-    otro:{tipo:'Housing', qty:0, ser:[]}, sinSerie:false, just:''};
+    otros:[], fotoT:0, sinSerie:false, just:''};
 }
 let F = nuevoF();
 const chipHTML = (lista, sel, data) => lista.map(x => `<button type="button" class="${sel === x ? 'on' : ''}" data-${data}="${esc(x)}">${esc(x)}</button>`).join('');
-const arrOf = key => key === 'otro' ? F.otro.ser : F.ser[key];
+/* "otras piezas" son varias: la clave de cada una es o0, o1… (índice en F.otros) */
+const esOtro = key => /^o\d+$/.test(key);
+const arrOf = key => esOtro(key) ? F.otros[+key.slice(1)].ser : F.ser[key];
 const ajustar = (arr, n) => { while(arr.length < n) arr.push(''); arr.length = n; return arr; };
 function setQty(key, n){
   n = Math.max(0, Math.min(30, Math.floor(+n) || 0));
-  if(key === 'otro'){ F.otro.qty = n; ajustar(F.otro.ser, n); }
+  if(esOtro(key)){ const o = F.otros[+key.slice(1)]; if(o){ o.qty = n; ajustar(o.ser, n); } }
   else { F.qty[key] = n; ajustar(F.ser[key], n); }
 }
 /* completo(): true si el registro ya tiene todo lo necesario para escanear y guardar */
@@ -49,7 +79,7 @@ function completo(){
   if(F.falla === 'Otro' && F.fallaTxt.trim().length < 3) return false;
   if(F.linea === 'Scorpion' && !F.modelo) return false;
   if(F.falla === 'SFR'){
-    if(F.linea === 'Scorpion'){ if(!F.enfoque) return false; if(F.enfoque !== 'NF' && !F.target) return false; }
+    if(F.linea === 'Scorpion'){ if(!F.enfoque) return false; if(F.enfoque === 'FF' && !F.target) return false; }
     if(F.linea === 'Moose'){ if(!F.foco || !F.target) return false; }
   }
   return true;
@@ -58,7 +88,7 @@ function completo(){
 function etiquetaF(){
   if(!F.linea) return '';
   const p = [F.linea]; if(F.linea === 'Scorpion' && F.modelo) p.push(F.modelo);
-  if(F.falla === 'SFR' && F.linea === 'Scorpion' && F.enfoque){ p.push('SFR', F.enfoque, F.enfoque === 'NF' ? 'Mid Value' : (F.target || '…')); return p.join(' - '); }
+  if(F.falla === 'SFR' && F.linea === 'Scorpion' && F.enfoque){ p.push('SFR', F.enfoque); if(F.enfoque === 'FF') p.push(F.target || '…'); else if(F.enfoque === 'NF') p.push('Mid Value'); return p.join(' - '); }
   if(F.falla === 'SFR' && F.linea === 'Moose' && F.foco){ return ['Moose', F.foco, 'BF', F.target || '…'].join(' - '); }
   if(F.falla === 'Otro') p.push(F.fallaTxt.trim() ? 'Otro: ' + F.fallaTxt.trim() : 'Otro');
   else if(F.falla) p.push(F.falla);
@@ -75,11 +105,11 @@ function pintarForm(){
   $('avMid').classList.toggle('hide', !mid);
   const sfr = F.falla === 'SFR' && !mid;
   $('sEnfoque').classList.toggle('hide', !(sfr && F.linea === 'Scorpion'));
-  $('cEnfoque').innerHTML = chipHTML(['NF', 'FF', 'IF'], F.enfoque, 'enfoque');
+  $('cEnfoque').innerHTML = chipHTML(['NF', 'FF', 'Mid Value'], F.enfoque, 'enfoque');
   $('sFoco').classList.toggle('hide', !(sfr && F.linea === 'Moose'));
   $('cFoco').innerHTML = chipHTML(['RGB', 'NRG'], F.foco, 'foco');
   $('sBF').classList.toggle('hide', !(sfr && F.linea === 'Moose' && F.foco));
-  const targetVisible = (sfr && F.linea === 'Scorpion' && F.enfoque && F.enfoque !== 'NF') || (sfr && F.linea === 'Moose' && F.foco);
+  const targetVisible = (sfr && F.linea === 'Scorpion' && F.enfoque === 'FF') || (sfr && F.linea === 'Moose' && F.foco);
   $('sTarget').classList.toggle('hide', !targetVisible);
   $('cTarget').innerHTML = chipHTML(CAT.targets, F.target, 'target');
   $('sMid').classList.toggle('hide', !(sfr && F.linea === 'Scorpion' && F.enfoque === 'NF'));
@@ -106,10 +136,10 @@ function pintarOk(){
   OK_PREV = ok;
 }
 const usaDefault = () => ({'Lente':true, 'Lens adapter':true, 'Sensor': F.falla !== 'SFR', 'Otro':false});
-const soloCant = k => F.sinSerie || (F.linea === 'ELK' && SIN_COD.includes(k));   // ELK: lente y lens adapter no tienen código
+const soloCant = k => F.sinSerie || !!(SIN_COD[F.linea] && SIN_COD[F.linea].includes(k));   // ELK: lente y lens adapter; Scorpion y Gecko: lens adapter
 const cardHTML = (key, img, qty, arr) => `<div class="pc"><div class="ph"><div class="im"><img src="${img}" alt=""></div>
     <div><b>${esc(key)}</b><label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${qty}" data-qty="${esc(key)}"></label></div></div>
-    <div class="rows">${soloCant(key) ? `<div class="hint" style="margin:0">${F.sinSerie ? 'Solo cantidad: sin número de serie.' : 'En ELK no tiene código: solo cantidad.'}</div>` : rowsHTML(arr, key, key)}</div></div>`;
+    <div class="rows">${soloCant(key) ? `<div class="hint" style="margin:0">${F.sinSerie ? 'Solo cantidad: sin número de serie.' : `En ${esc(F.linea)} no tiene código: solo cantidad.`}</div>` : rowsHTML(arr, key, key)}</div></div>`;
 function usaHTML(){
   return USA_TIPOS.map(([k, img]) => `<label class="uc ${F.usa[k] ? 'on' : ''}"><input type="checkbox" data-usa="${esc(k)}" ${F.usa[k] ? 'checked' : ''}>
     ${img ? `<img src="${img}" alt="">` : '<span class="otro-ic">OTRA</span>'}<b>${k === 'Otro' ? 'Otra pieza' : esc(k)}</b></label>`).join('');
@@ -119,11 +149,13 @@ const rowsHTML = (arr, tipo, key) => arr.map((v, i) => `<div class="pr" data-row
     <button class="sc" type="button" data-scan="${esc(key)}" data-i="${i}" aria-label="Escanear ${esc(tipo)} ${i + 1}">${SCAN_SVG}</button></div>`).join('') || '<div class="hint" style="margin:0">Pon cuántas son arriba.</div>';
 function pintarPiezas(){
   $('usaBox').innerHTML = usaHTML();
-  const otro = F.usa.Otro ? `<div class="pc"><div class="ph"><div class="im"><span style="font-size:11px;color:var(--ink3);font-weight:700">OTRA</span></div>
-      <div><b>Otra pieza</b><div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
-        <select id="otroTipo" aria-label="Tipo de otra pieza">${OTROS_TIPOS.map(x => `<option ${x === F.otro.tipo ? 'selected' : ''}>${x}</option>`).join('')}</select>
-        <label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${F.otro.qty}" data-qty="otro"></label></div></div></div>
-      <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(F.otro.ser, F.otro.tipo, 'otro')}</div></div>` : '';
+  const otro = F.usa.Otro ? F.otros.map((o, j) => `<div class="pc"><div class="ph"><div class="im"><span style="font-size:11px;color:var(--ink3);font-weight:700">OTRA</span></div>
+      <div><b>Otra pieza${F.otros.length > 1 ? ' ' + (j + 1) : ''}</b><div style="display:flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">
+        <input list="tiposOtra" data-otrotipo="${j}" value="${esc(o.tipo)}" maxlength="40" placeholder="¿Qué pieza es?" aria-label="Tipo de otra pieza" style="width:160px">
+        <label>Cant. <input type="number" min="0" max="30" inputmode="numeric" value="${o.qty}" data-qty="o${j}"></label>
+        <button type="button" class="qdel" data-otrodel="${j}" aria-label="Quitar esta pieza">✕</button></div></div></div>
+      <div class="rows">${F.sinSerie ? '<div class="hint" style="margin:0">Solo cantidad: sin número de serie.</div>' : rowsHTML(o.ser, o.tipo || 'Otra pieza', 'o' + j)}</div></div>`).join('')
+      + `<button type="button" class="btn" id="otroAdd" style="margin:4px 0 8px">＋ Otra pieza</button><datalist id="tiposOtra">${OTROS_TIPOS.map(x => `<option value="${x}">`).join('')}</datalist>` : '';
   $('piezas').innerHTML = TIPOS_MAIN.filter(([k]) => F.usa[k]).map(([k, img]) => cardHTML(k, img, F.qty[k], F.ser[k])).join('') + otro
     || '<div class="hint">Marca arriba qué piezas se usan.</div>';
   $('fFoto').innerHTML = F.fotoData ? `<div class="foto"><img src="${F.fotoData}" alt="Papeleta"><button type="button" id="fQuitar">Quitar</button></div>`
@@ -133,7 +165,7 @@ function piezasF(){
   const out = [];
   if(F.sinSerie){   // registro opcional: una pieza por unidad, sin serie
     for(const k of PIEZAS_BASE) if(F.usa[k]) for(let i = 0; i < F.qty[k]; i++) out.push({tipo: k, serie: ''});
-    if(F.usa.Otro) for(let i = 0; i < F.otro.qty; i++) out.push({tipo: F.otro.tipo, serie: ''});
+    if(F.usa.Otro) F.otros.forEach(o => { for(let i = 0; i < o.qty; i++) out.push({tipo: o.tipo || 'Otro', serie: ''}); });
     return out;
   }
   for(const k of PIEZAS_BASE){
@@ -141,7 +173,7 @@ function piezasF(){
     if(soloCant(k)){ for(let i = 0; i < F.qty[k]; i++) out.push({tipo: k, serie: '', sinCod: true}); continue; }
     F.ser[k].forEach(s => { if(s) out.push({tipo: k, serie: s}); });
   }
-  if(F.usa.Otro) F.otro.ser.forEach(s => { if(s) out.push({tipo: F.otro.tipo, serie: s}); });
+  if(F.usa.Otro) F.otros.forEach(o => o.ser.forEach(s => { if(s) out.push({tipo: o.tipo || 'Otro', serie: s}); }));
   return out;
 }
 const yaEsta = serie => piezasF().some(p => p.serie === serie);
@@ -189,7 +221,7 @@ async function enviar(){
       papeleta = uj.id;
     }
     b.textContent = 'Guardando…';
-    const cuerpo = {linea:F.linea, modelo:F.modelo, falla:F.falla, fallaTexto:F.fallaTxt.trim(), enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta, sinSerie: F.sinSerie, justificacion: F.just};
+    const cuerpo = {linea:F.linea, modelo:F.modelo, falla:F.falla, fallaTexto:F.fallaTxt.trim(), enfoque:F.enfoque, foco:F.foco, target:F.target, piezas, papeleta, papeletaT: F.fotoData ? F.fotoT : undefined, sinSerie: F.sinSerie, justificacion: F.just};
     if(F.editKey){
       const {registro} = await api('editar', {method:'POST', body: JSON.stringify({...cuerpo, key: F.editKey})});
       REG = REG.map(x => x.key === F.editKey ? registro : x);
@@ -222,7 +254,7 @@ function abrirEditar(key){
   }
   const otras = r.piezas.filter(p => !PIEZAS_BASE.includes(p.tipo));
   F.usa.Otro = otras.length > 0;
-  if(otras.length){ F.otro.tipo = otras[0].tipo; setQty('otro', otras.length); F.otro.ser = otras.map(p => p.serie || ''); }
+  for(const p of otras){ let o = F.otros.find(x => x.tipo === p.tipo); if(!o){ o = {tipo: p.tipo, qty: 0, ser: []}; F.otros.push(o); } o.ser.push(p.serie || ''); o.qty = o.ser.length; }
   OK_PREV = false;
   abrirHoja('shAdd'); pintarForm(); pintarPiezas();
 }
@@ -492,9 +524,9 @@ function pintarPivote(lst){
 function regHTML(r){
   const editar = YO && (YO.adm || (YO.num === r.num && Date.now() - r.t < 864e5));
   return `<div class="reg"><img loading="lazy" src="${fotoUrl(r.papeleta)}" alt="Papeleta" data-zoom="${esc(r.papeleta)}">
-    <div><div class="h"><span class="tchip" style="--c:${COL_TURNO[r.turno] || 'var(--ink3)'}">Turno ${esc(r.turno)}</span><span>${new Date(r.t - 6 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</span><span>${esc(r.nombre)}</span>${r.dinero ? `<span>${money(r.dinero)}</span>` : ''}${editar ? `<button class="ed" data-edit="${esc(r.key)}">Editar</button>` : ''}</div>
+    <div><div class="h"><span class="tchip" style="--c:${COL_TURNO[r.turno] || 'var(--ink3)'}">Turno ${esc(r.turno)}</span><span title="Hora de registro">Reg. ${new Date(r.t - 6 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</span>${r.papeletaT ? `<span title="Hora de la foto de la papeleta">📷 ${new Date(Date.parse(r.papeletaT) - 6 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')}</span>` : ''}<span>${esc(r.nombre)}</span>${r.dinero ? `<span>${money(r.dinero)}</span>` : ''}${editar ? `<button class="ed" data-edit="${esc(r.key)}">Editar</button>` : ''}</div>
     <b class="m">${esc(r.etiqueta || r.falla)}</b>
-    <div class="pzs">${r.piezas.map(p => `<span>${esc(p.tipo)} <em>${esc(p.serie)}</em></span>`).join('')}</div></div></div>`;
+    <div class="pzs">${r.piezas.map(p => `<span>${esc(p.tipo)} <em ${p.serie ? `data-copiar="${esc(p.serie)}" title="Toca para copiar"` : ''}>${esc(p.serie)}</em></span>`).join('')}</div></div></div>`;
 }
 function pintarRegistros(lst){
   const ult = [...lst].sort((a, b) => b.t - a.t);
@@ -537,7 +569,7 @@ async function capturarCam(){
   c.getContext('2d').drawImage(v, 0, 0);
   const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .92));
   pararCam();
-  try{ F.fotoData = await comprimirImagen(new File([blob], 'papeleta.jpg', {type: 'image/jpeg'}), {max: 1400, kb: 260}); F.papeletaId = ''; pintarPiezas(); }
+  try{ F.fotoData = await comprimirImagen(new File([blob], 'papeleta.jpg', {type: 'image/jpeg'}), {max: 1400, kb: 260}); F.fotoT = Date.now(); F.papeletaId = ''; pintarPiezas(); }
   catch(err){ toast('No se pudo leer la foto'); }
 }
 
@@ -575,7 +607,7 @@ document.addEventListener('click', async e => {
   if(x = g('[data-linea]')){ F = nuevoF(); F.linea = x.dataset.linea; pintarForm(); return; }
   if(x = g('[data-modelo]')){ F.modelo = x.dataset.modelo; pintarForm(); return; }
   if(x = g('[data-falla]')){ F.falla = x.dataset.falla; F.enfoque = ''; F.foco = ''; F.target = ''; pintarForm(); return; }
-  if(x = g('[data-enfoque]')){ F.enfoque = x.dataset.enfoque; F.target = F.enfoque === 'NF' ? 'Mid Value' : ''; pintarForm(); return; }
+  if(x = g('[data-enfoque]')){ F.enfoque = x.dataset.enfoque; F.target = F.enfoque === 'FF' ? '' : 'Mid Value'; pintarForm(); return; }
   if(x = g('[data-foco]')){ F.foco = x.dataset.foco; F.target = ''; pintarForm(); return; }
   if(x = g('[data-target]')){ F.target = x.dataset.target; pintarForm(); return; }
   if(x = g('[data-scan]')){ abrirEscaner(x.dataset.scan, +x.dataset.i); return; }
@@ -585,14 +617,17 @@ document.addEventListener('click', async e => {
   if(g('#fQuitar')){ F.fotoData = ''; F.papeletaId = ''; pintarPiezas(); return; }
   if(x = g('[data-edit]')) return abrirEditar(x.dataset.edit);
   if(g('#fOk')) return enviar();
-  if(x = g('[data-zoom]')){ const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);display:grid;place-items:center;padding:16px'; d.innerHTML = `<img src="${fotoUrl(x.dataset.zoom)}" style="max-width:100%;max-height:100%;border-radius:10px">`; d.onclick = () => d.remove(); document.body.appendChild(d); return; }
+  if(x = g('[data-zoom]')) return abrirVisor(fotoUrl(x.dataset.zoom));
+  if(x = g('[data-copiar]')) return copiar(x.dataset.copiar);
+  if(g('#otroAdd')){ F.otros.push({tipo: '', qty: 1, ser: ['']}); pintarPiezas(); return; }
+  if(x = g('[data-otrodel]')){ F.otros.splice(+x.dataset.otrodel, 1); if(!F.otros.length) F.usa.Otro = false; pintarPiezas(); pintarOk(); return; }
   if(x = g('[data-dia]')) return tip(e, x.dataset.dia);
 });
 document.addEventListener('change', e => {
   const s = e.target.closest('[data-pv]'); if(s){ PV[s.dataset.pv] = s.value; pintarPivote(periodo()); return; }
   if(e.target.id === 'linF'){ LIN = e.target.value; pintarTodo(); return; }
-  if(e.target.id === 'otroTipo'){ F.otro.tipo = e.target.value; pintarPiezas(); return; }
-  if(e.target.dataset && e.target.dataset.usa){ F.usa[e.target.dataset.usa] = e.target.checked; pintarPiezas(); pintarOk(); return; }
+  if(e.target.dataset && e.target.dataset.otrotipo !== undefined){ F.otros[+e.target.dataset.otrotipo].tipo = e.target.value.trim(); return; }
+  if(e.target.dataset && e.target.dataset.usa){ F.usa[e.target.dataset.usa] = e.target.checked; if(e.target.dataset.usa === 'Otro' && e.target.checked && !F.otros.length) F.otros.push({tipo: '', qty: 1, ser: ['']}); if(!e.target.checked) F.otros = []; pintarPiezas(); pintarOk(); return; }
   if(e.target.dataset && e.target.dataset.qty){ setQty(e.target.dataset.qty, e.target.value); pintarPiezas(); return; }
 });
 document.addEventListener('input', e => {
@@ -604,7 +639,7 @@ document.addEventListener('keydown', e => {
 });
 ['camIn', 'libIn'].forEach(id => $(id).addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-  try{ F.fotoData = await comprimirImagen(f, {max: 1400, kb: 260}); F.papeletaId = ''; pintarPiezas(); }catch(err){ toast('No se pudo leer la foto'); }
+  try{ F.fotoData = await comprimirImagen(f, {max: 1400, kb: 260}); F.fotoT = Date.now(); F.papeletaId = ''; pintarPiezas(); }catch(err){ toast('No se pudo leer la foto'); }
 }));
 let tipEl = null;
 function tip(e, d){

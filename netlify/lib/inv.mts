@@ -4,14 +4,14 @@
      config   → { categorias, lineas, gavetas }   (gaveta = {id, n, tipo: piso | reja | maquina}; dibujo fijo, sin niveles)
      interposers / puntas → { <tipo>: {b, m} }  (b = buenos, m = malos; contadores que se suman o restan)
      m/<YYYY-MM>/<t36>-<r>  → movimiento (alta, entrada, retiro, edicion, baja, deshacer)
-   Permisos: ver y retirar = cualquiera con cuenta · agregar / entrada / editar = técnico o más · configuración = ingeniero o más · eliminar = ingeniero o más. */
+   Permisos: ver, retirar, entrada y agregar material (con fotos) = cualquiera con cuenta · editar / lotes = técnico o más · configuración = ingeniero o más · eliminar = ingeniero o más. */
 import { getStore } from "@netlify/blobs";
 import { rango, type Sesion } from "./auth.mts";
 
 type Item = {
   id: string; pn: string; auto: boolean; desc: string; cant: number; min: number;
   cat: string; lineas: string[]; marca: string; equipo: string;
-  gaveta: string; lugar: string; foto: string; creado: string; act: string; por: string;
+  gaveta: string; lugar: string; foto: string; fotos?: string[]; creado: string; act: string; por: string;
 };
 type Doc = { seq: number; items: Record<string, Item> };
 
@@ -89,16 +89,19 @@ async function movs({ meses = 2, item, limite = 500 }: { meses?: number; item?: 
 
 function limpiarItem(d: any, cfg: typeof CONFIG_BASE, base?: Item): Omit<Item, "id" | "pn" | "auto" | "creado" | "act" | "por"> {
   const g = cfg.gavetas.find(x => x.id === d.gaveta);
+  /* varias fotos por material: `fotos` es la lista completa; `foto` queda como la primera (compatibilidad) */
+  const fb: unknown[] = Array.isArray(d.fotos) ? d.fotos : d.foto != null ? [d.foto] : (base?.fotos ?? (base?.foto ? [base.foto] : []));
+  const fotos = fb.map(x => txt(x, 60).replace(/[^\w-]/g, "")).filter(Boolean).slice(0, 12);
   return {
     desc: txt(d.desc ?? base?.desc, 300), cant: Math.max(0, num(d.cant ?? base?.cant)),
     min: Math.max(0, num(d.min ?? base?.min)), cat: txt(d.cat ?? base?.cat, 80),
     lineas: (Array.isArray(d.lineas) ? d.lineas : base?.lineas || []).map((x: unknown) => txt(x, 30)).filter(Boolean).slice(0, 10),
     marca: txt(d.marca ?? base?.marca, 80), equipo: txt(d.equipo ?? base?.equipo, 120),
     gaveta: g ? g.id : txt(base?.gaveta, 40), lugar: txt(d.lugar ?? base?.lugar, 120),
-    foto: txt(d.foto ?? base?.foto, 60).replace(/[^\w-]/g, ""),
+    foto: fotos[0] || "", fotos,
   };
 }
-const CAMPOS: (keyof Item)[] = ["pn", "desc", "cant", "min", "cat", "lineas", "marca", "equipo", "gaveta", "lugar", "foto"];
+const CAMPOS: (keyof Item)[] = ["pn", "desc", "cant", "min", "cat", "lineas", "marca", "equipo", "gaveta", "lugar", "foto", "fotos"];
 
 export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolean): Promise<Response> {
   const [a] = ruta; const M = req.method;
@@ -107,7 +110,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
   try {
     if (a === "estado" && M === "GET") {
       const [{ doc }, config, ultimos, ip, pu] = await Promise.all([leerDoc(), getConfig(), movs({ meses: 2, limite: 15 }), st().get("interposers", { type: "json" }), st().get("puntas", { type: "json" })]);
-      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, gfotos: (await st().get("gfotos", { type: "json" })) || {}, permisos: { editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
+      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, gfotos: (await st().get("gfotos", { type: "json" })) || {}, permisos: { agregar: true, editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
     }
     /* fotos de gaveta: una general o por sección (varias piezas en una foto); técnico o más */
     if (a === "gfoto" && M === "POST") {
@@ -204,7 +207,9 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
         const mv = await movimiento({ tipo: "entrada", id: d.id, pn: r.it.pn, desc: r.it.desc, delta: cant, antes: r.antes, despues: r.it.cant, nota: txt(d.nota, 500) }, s);
         return json({ ok: true, item: r.it, mov: mv });
       }
-      if (!puede("tecnico")) return err("Tu nivel solo permite sacar y meter material.", 403);
+      /* operadores pueden dar de alta material y agregar fotos; editar datos, lotes y el resto = técnico o más */
+      const soloFotos = op === "editar" && Object.keys(d.cambios || {}).every(k => k === "fotos" || k === "foto");
+      if (op !== "alta" && !soloFotos && !puede("tecnico")) return err("Tu nivel solo permite sacar y meter material.", 403);
       if (op === "alta") {
         const base = limpiarItem(d.item || {}, cfg);
         if (!base.desc) return err("Escribe la descripción.");

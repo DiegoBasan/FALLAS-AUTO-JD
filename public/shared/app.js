@@ -22,12 +22,16 @@
     inicio:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
     kasalis:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
     mrb:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
-    cuenta:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+    cuenta:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    inv:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'
   };
+  /* versión de la app (la misma que CACHE en sw.js): se ve en una esquina para saber qué se está usando */
+  var VERSION = 'v36';
   var ITEMS = [
     ['inicio','Inicio','/','var(--ink)'],
     ['kasalis','Kasalis','/buscador-kasalis/','#FF7F66'],
     ['mrb','MRB','/mrb/','#E5484D'],
+    ['inv','Inventario','/inventario/','#0E8C7A'],
     ['cuenta','Cuenta','/cuenta/','var(--accent)']
   ];
   function activo(){
@@ -62,7 +66,7 @@
     }
   }
   function montar(){
-    if(document.documentElement.classList.contains('modo-test')) barraTest();   // la barra arriba; el menú flotante sigue abajo
+    barraTest(); version();   // la barra arriba; el menú flotante sigue abajo
     if(document.body.hasAttribute('data-nonav') || document.querySelector('.gnav')) return;
     var on = activo(), nav = document.createElement('nav');
     nav.className = 'gnav'; nav.setAttribute('aria-label','Secciones');
@@ -77,6 +81,7 @@
     });
     document.body.appendChild(nav);
   }
+  function version(){ if(document.querySelector('.jver')) return; var v = document.createElement('div'); v.className = 'jver'; v.textContent = VERSION; document.body.appendChild(v); }
   // una página puede marcar otra pestaña después de cargar (p. ej. una instrucción de Línea)
   window.JDNav = { set: function(k){ document.documentElement.dataset.tab = k; document.querySelectorAll('.gnav a').forEach(function(a){ var on = a.dataset.k === k; a.classList.toggle('on', on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); }); } };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();

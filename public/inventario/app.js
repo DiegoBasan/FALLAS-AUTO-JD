@@ -7,6 +7,18 @@ import {comprimirImagen} from '/shared/comprimir.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const norm = s => String(s??'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+/* todas las fotos de un material (las nuevas guardan `fotos`; las viejas solo `foto`) */
+const fotosDe = it => it.fotos?.length ? it.fotos : (it.foto ? [it.foto] : []);
+/* distancia de edición acotada: si una palabra difiere en pocas letras del texto buscado, sí cuenta */
+function lev(a, b, max){
+  if(Math.abs(a.length-b.length) > max) return max+1;
+  let prev = [...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){ const cur=[i]; let mn=i;
+    for(let j=1;j<=b.length;j++){ cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1)); mn=Math.min(mn,cur[j]); }
+    if(mn > max) return max+1; prev = cur; }
+  return prev[b.length];
+}
+const tokOk = (hay, t) => hay.includes(t) || (t.length >= 4 && hay.split(/[^a-z0-9]+/).some(w => w && lev(w, t, t.length >= 7 ? 2 : 1) <= (t.length >= 7 ? 2 : 1)));
 const fecha = iso => new Date(iso).toLocaleString('es-MX', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
 const toast = t => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(()=>d.remove(), 2600); };
 async function api(path, opt={}){
@@ -100,7 +112,7 @@ function movHTML(m){
 function filtrar(lst){
   const q = norm(F.q).trim(), toks = q.split(/\s+/).filter(Boolean);
   return lst.filter(it => (!F.linea || enLineaF(it, F.linea)) && (!F.cat || it.cat===F.cat) && (!F.gaveta || it.gaveta===F.gaveta)
-    && toks.every(t => norm([it.pn, it.desc, it.cat, it.marca, it.equipo, it.lugar, (it.lineas||[]).join(' '), gav(it.gaveta)?.n].join(' ')).includes(t)))
+    && toks.every(t => tokOk(norm([it.pn, it.desc, it.cat, it.marca, it.equipo, it.lugar, (it.lineas||[]).join(' '), gav(it.gaveta)?.n].join(' ')), t)))
     .sort((a,b)=> (bajo(b)-bajo(a)) || a.desc.localeCompare(b.desc));
 }
 const chipsLinea = () => `<div class="chips">${['', ...LINEAS_F()].map(l=>`<button data-linea="${esc(l)}" class="${F.linea===l?'on':''}" style="--c:${COL_LINEA[norm(l)]||'#5E6B78'}">${l?'<i></i>':''}${esc(l||'Todo')}</button>`).join('')}</div>`;
@@ -113,13 +125,27 @@ const CONT = {
   puntas:{titulo:'Puntas Gecko', k:'puntas', img:'punta-torx', tipos:[['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moinsture'],['t20','Torx T20 · Final']]},
   interposers:{titulo:'Interposers', k:'interposers', img:'interposer-moose-scorpion', tipos:[['elk','ELK'],['scorpion','Scorpion'],['moose','Moose'],['gecko','Gecko']]}
 };
+/* puntas e interposers también salen en la búsqueda; al tocarlos abren su menú de conteo */
+function contResultados(){
+  const toks = norm(F.q).trim().split(/\s+/).filter(Boolean); if(!toks.length) return [];
+  const out = [];
+  for(const g of Object.keys(CONT)){ const C = CONT[g], vals = S[C.k] || {};
+    for(const [k, n] of C.tipos){
+      const hay = norm([C.titulo, n, g==='puntas' ? 'punta torx gecko' : 'interposer', 'contador ok rp ng buenos malos'].join(' '));
+      if(!toks.every(t => tokOk(hay, t))) continue;
+      out.push(`<div class="it" data-cont="${g}" data-t="${k}" style="--c:#5E6B78"><span class="ar"><img loading="lazy" src="/inventario/img/${C.img}.png" alt=""></span>
+        <span><b>${esc(n)}</b><small>${esc(C.titulo)} · contador</small></span>
+        <span class="q2"><b>${(vals[k]||{}).b||0}</b><br><span>OK${g==='puntas'?'':' · RP '+((vals[k]||{}).r||0)+' · NG '+((vals[k]||{}).m||0)}</span></span></div>`);
+    } }
+  return out;
+}
 function contHTML(g){
   const C = CONT[g], vals = S[C.k] || {};
   const head = C.img
     ? `<div class="ipt"><div class="ipth"><img class="pico" src="/inventario/img/${C.img}.png" alt=""><div><b>${C.titulo}</b><span>Toca una para actualizar</span></div></div></div>`
     : `<div class="ipt"><b>${C.titulo}</b><span>Toca uno para actualizar</span></div>`;
   return `<div class="card ipc">${head}<div class="ipg${C.img && g==='puntas' ? ' sinimg' : ''}">${C.tipos.map(([k, n, img]) => { const v = vals[k] || {b:0, m:0};
-    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>OK</small></i>${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>NG</small></i>`}${g === 'puntas' || !v.r ? '' : `<i class="rep">${v.r}<small>RP</small></i>`}</span></button>`; }).join('')}</div></div>`;
+    return `<button type="button" data-cont="${g}" data-t="${k}">${img ? `<img src="/inventario/img/${img}.png" alt="">` : ''}<b>${esc(n)}</b><span class="ipn"><i class="ok">${v.b}<small>OK</small></i>${g === 'puntas' || !v.r ? '' : `<i class="rep">${v.r}<small>RP</small></i>`}${g === 'puntas' ? '' : `<i class="ko">${v.m}<small>NG</small></i>`}</span></button>`; }).join('')}</div></div>`;
 }
 function formCont(g, t){
   const C = CONT[g], tip = C.tipos.find(x => x[0] === t), img = tip[2] || C.img || null;
@@ -136,7 +162,7 @@ function formCont(g, t){
        rep:{t:'Mandar a reparar', sub:'Sale de malos y va a reparación', c:'warn', mov:{mover:'m2r'}, nota:'Enviado a reparar'},
        volvio:{t:'Regresó de reparación', sub:'Vuelve a buenos', c:'ok', mov:{mover:'r2b'}, nota:'Regresó de reparación'},
        nuevas:{t:'Ingresar nuevas interposers', sub:'Llegaron de fabricación · entran como buenas', c:'neu', mov:{campo:'b', sg:1}, nota:'Ingreso de nuevas (fabricación)'}};
-  const botones = Object.entries(ACC).filter(([k]) => k !== 'nuevas').map(([k, a]) => `<button type="button" class="acc acc-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
+  const botones = Object.entries(ACC).filter(([k]) => k !== 'nuevas').map(([k, a]) => `<button type="button" class="acb acb-${a.c}" data-acc="${k}"><b>${a.t}</b><span>${a.sub}</span></button>`).join('');
   const el = hoja(`<div style="display:flex;gap:14px;align-items:center">${img ? `<img src="/inventario/img/${img}.png" alt="" style="width:84px;object-fit:contain">` : ''}<div><h2>${g==='puntas' ? 'Punta' : 'Interposer'} ${esc(tip[1])}</h2><div class="sub">${g==='puntas' ? 'Agrega o retira puntas' : 'Cuenta lo que hay físicamente'}</div></div></div>
     <div class="ipestado">${estado.replace(/^<div class="ipestado">/, '').replace(/<\/div>$/, '')}</div>
     ${puedo ? `<div class="acc-grid" id="ipacc">${botones}</div>${ACC.nuevas ? `<button type="button" class="acc-min" data-acc="nuevas">＋ Ingresar nuevas interposers<span>llegaron de fabricación · entran como buenas</span></button>` : ''}<div id="ipconf"></div>` : '<div class="faint" style="font-size:13px;margin-top:8px">Solo técnico o más puede cambiar el conteo.</div>'}
@@ -179,7 +205,7 @@ function vInicio(){
     <div class="d-kpi">${kpi.map(([n, v, c]) => `<div class="kpi ${c}"><span>${n}</span><b>${v}</b></div>`).join('')}</div>
     <div class="d-izq">
       <div class="card d-acc">${caja('qq', 'Buscar: número de parte, descripción, marca…')}
-        <div class="acc">${S.permisos.editar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
+        <div class="acc">${S.permisos.agregar?'<button class="ag" data-a="alta"><i>＋</i><b>Agregar</b><small>Material nuevo</small></button>':''}
           <button class="re" data-a="retiro"><i>−</i><b>Retirar</b><small>Sacar piezas</small></button>
           <button class="en" data-a="entrada"><i>↥</i><b>Entrada</b><small>Sumar a uno existente</small></button></div>
         <button class="undo" data-a="deshacer">↩ Deshacer mi último retiro</button></div>
@@ -196,17 +222,17 @@ function vInicio(){
   </div>`;
 }
 
-const vacio = () => `<div class="empty">${S.items.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay material. ' + (S.permisos.editar ? 'Toca <b>Agregar</b> para empezar.' : '')}</div>`;
+const vacio = () => `<div class="empty">${S.items.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay material. ' + (S.permisos.agregar ? 'Toca <b>Agregar</b> para empezar.' : '')}</div>`;
 function vBuscar(){
   const modos = `<div class="pick" style="margin-bottom:12px"><button data-modo="lista" class="${modoBusq==='lista'?'on':''}">☰ Lista</button><button data-modo="foto" class="${modoBusq==='foto'?'on':''}">🖼 Por foto</button></div>`;
   if(modoBusq === 'foto') return modos + vFotos();
-  const lst = filtrar(S.items), sel = (k, l, n) => `<select data-f="${k}"><option value="">${n}: todas</option>${l.map(x=>{ const v = typeof x==='string'?x:x.id, t = typeof x==='string'?x:x.n; return `<option value="${esc(v)}" ${F[k]===v?'selected':''}>${esc(t)}</option>`; }).join('')}</select>`;
+  const lst = filtrar(S.items), cr = contResultados(), sel = (k, l, n) => `<select data-f="${k}"><option value="">${n}: todas</option>${l.map(x=>{ const v = typeof x==='string'?x:x.id, t = typeof x==='string'?x:x.n; return `<option value="${esc(v)}" ${F[k]===v?'selected':''}>${esc(t)}</option>`; }).join('')}</select>`;
   return `${modos}<div style="margin-bottom:10px">${caja('qq', 'Buscar…')}</div>
     <div class="filt">${sel('linea', LINEAS_F(), 'Línea')}${sel('cat', S.config.categorias, 'Categoría')}${sel('gaveta', S.config.gavetas, 'Gaveta')}</div>
     <div class="row2" style="margin-bottom:10px"><b style="flex:1">${lst.length} materiales · ${lst.reduce((a,b)=>a+b.cant,0)} piezas</b>
       <button class="btn" data-a="csv">⤓ Excel (CSV)</button>${S.permisos.editar?`<button class="btn" data-a="lote">${lote?'Cancelar selección':'Editar en lote'}</button>`:''}</div>
     ${lote?`<div class="card row2" style="background:color-mix(in srgb,var(--inv) 8%,var(--surface))"><b style="flex:1">${lote.size} seleccionados · toca para marcar</b><button class="btn" data-a="lote-todo">Marcar todos</button><button class="btn dk" data-a="lote-ok" ${lote.size?'':'disabled'}>Cambiar…</button></div>`:''}
-    <div class="lst">${lst.map(itemHTML).join('') || vacio()}</div>`;
+    <div class="lst">${cr.join('')}${lst.map(itemHTML).join('') || (cr.length ? '' : vacio())}</div>`;
 }
 /* foto de gaveta: general o por sección (se nombra al subirla) */
 let GFDATA = '';
@@ -281,24 +307,26 @@ function hoja(html, onClick){
 function verItem(id){
   const it = S.items.find(x=>x.id===id); if(!it) return toast('Ese material ya no existe.');
   const g = gav(it.gaveta);
-  const el = hoja(`${it.foto?`<img class="fgr" src="${fotoUrl(it.foto)}" alt="" data-zoom>`:''}<div class="sub" style="color:${colItem(it)};font-weight:800">${esc((it.lineas||[]).join(' · ')||'Sin línea')}</div><h2>${esc(it.desc)}</h2>
+  const fl = fotosDe(it);
+  const el = hoja(`${fl.length?`<div class="fgal">${fl.map((f,i)=>`<img class="fgr" src="${fotoUrl(f)}" alt="" data-zoom="${i}">`).join('')}</div>`:''}<div class="sub" style="color:${colItem(it)};font-weight:800">${esc((it.lineas||[]).join(' · ')||'Sin línea')}</div><h2>${esc(it.desc)}</h2>
     <div class="det"><span>No. de parte</span><b>${esc(it.pn)}${it.auto?' <small class="faint">(interno)</small>':''}</b>
       <span>Cantidad</span><b style="font-size:22px">${it.cant} pzas ${bajo(it)?'<span class="bajo">BAJO</span>':''}</b>${it.min?`<span>Mínimo</span><b>${it.min}</b>`:''}
       <span>Categoría</span><b>${esc(it.cat||'—')}</b><span>Línea</span><b>${esc((it.lineas||[]).join(', ')||'—')}</b>
       <span>Marca</span><b>${esc(it.marca||'—')}</b><span>Equipo</span><b>${esc(it.equipo||'—')}</b><span>Dónde</span><b>${esc(lugarTxt(it)||'—')}</b>
 <span>Último cambio</span><b style="font-weight:500">${esc(it.por)} · ${fecha(it.act)}</b></div>
-    ${it.foto ? '' : (S.permisos.editar ? `<button type="button" class="fadd" data-b="fadd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>Agregar foto</span></button>` : '')}
+    ${S.permisos.agregar ? `<button type="button" class="fadd" data-b="fadd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span>${fl.length?'Agregar otra foto':'Agregar foto'}</span></button>` : ''}
     ${g?`<div class="gvlbl">${gavSVG(g, {alto:40})}<span>${esc(g.n)}</span></div>`:''}
     <div class="acts" style="flex-wrap:wrap"><button class="ok" data-b="retiro">− Retirar</button><button data-b="entrada">＋ Entrada</button></div>
     <div class="acts" style="margin-top:8px;flex-wrap:wrap">${S.permisos.editar?'<button data-b="editar">✎ Editar</button>':''}<button data-b="hist">Historial</button>${S.permisos.config?'<button data-b="eliminar" style="color:#C2292E">Eliminar</button>':''}</div>
     <div id="hItem"></div><div class="acts"><button data-x>Cerrar</button></div>`, async (e, el) => {
-    if(e.target.closest('[data-zoom]')) return verFoto(fotoUrl(it.foto));
+    const zm = e.target.closest('[data-zoom]'); if(zm) return verFoto(fotoUrl(fl[+zm.dataset.zoom]));
     const b = e.target.closest('[data-b]'); if(!b) return;
     if(b.dataset.b==='retiro'){ el.remove(); formCant(it, 'retiro'); }
     if(b.dataset.b==='entrada'){ el.remove(); formCant(it, 'entrada'); }
     if(b.dataset.b==='editar'){ el.remove(); formItem(it); }
-    if(b.dataset.b==='fadd'){ const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
-      inp.onchange = async () => { const f = inp.files[0]; if(!f) return; try{ const data = await comprimirImagen(f, {max: 1024, kb: 180}); const fid = await subirFoto(data); await op({op:'editar', id: it.id, cambios:{foto: fid}}); el.remove(); toast('Foto agregada'); await refrescar(); }catch(err){ alert(err.message); } };
+    if(b.dataset.b==='fadd'){ const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+      inp.onchange = async () => { const fs = [...inp.files]; if(!fs.length) return; try{ const ids = []; for(const f of fs){ const data = await comprimirImagen(f, {max: 1024, kb: 180}); ids.push(await subirFoto(data)); }
+        await op({op:'editar', id: it.id, cambios:{fotos: [...fl, ...ids]}}); el.remove(); toast(ids.length>1?`${ids.length} fotos agregadas`:'Foto agregada'); await refrescar(); }catch(err){ alert(err.message); } };
       inp.click(); }
     if(b.dataset.b==='hist'){ el.querySelector('#hItem').innerHTML = '<div class="faint" style="padding:8px">Cargando…</div>'; const {movs} = await api('movs?meses=12&item='+encodeURIComponent(it.id)); el.querySelector('#hItem').innerHTML = `<div class="card" style="margin-top:10px">${movs.map(movHTML).join('') || 'Sin movimientos.'}</div>`; }
     if(b.dataset.b==='eliminar' && confirm(`¿Eliminar "${it.desc}" del inventario? Queda registrado en el historial.`)){ try{ await op({op:'eliminar', id: it.id}); el.remove(); toast('Eliminado'); await refrescar(); }catch(err){ alert(err.message); } }
@@ -336,12 +364,12 @@ function elegir(titulo, cb){
 }
 function formItem(it){
   const nuevo = !it, v = it || {lineas: F.linea?[F.linea]:[], gaveta: F.gaveta || S.config.gavetas[0]?.id, cant:1, min:0};
-  let gSel = v.gaveta, lSel = new Set(v.lineas||[]), foto = v.foto || '', fotoData = '';
+  let gSel = v.gaveta, lSel = new Set(v.lineas||[]), fotos = [...fotosDe(v)], fotoData = [];
   const gavHTML = () => S.config.gavetas.map(g=>`<button type="button" data-g="${esc(g.id)}" class="${g.id===gSel?'on':''}">${gavSVG(g,{alto:96})}${esc(g.n)}</button>`).join('');
-  const fotoHTML = () => (fotoData || foto) ? `<div class="fprev"><img src="${fotoData || fotoUrl(foto)}" alt=""><button type="button" data-qf>Quitar foto</button></div>` : '';
+  const fotoHTML = () => [...fotos.map((f,i)=>`<div class="fprev"><img src="${fotoUrl(f)}" alt=""><button type="button" data-qf="o${i}">✕ Quitar</button></div>`), ...fotoData.map((d,i)=>`<div class="fprev"><img src="${d}" alt=""><button type="button" data-qf="n${i}">✕ Quitar</button></div>`)].join('');
   const el = hoja(`<h2>${nuevo?'Agregar material':'Editar material'}</h2><div class="sub">${nuevo?'Si no tiene número de parte, déjalo vacío y se genera uno interno (AUT-00001…).':esc(v.pn)}</div>
-    <label>Foto (opcional)</label><div id="ff">${fotoHTML()}</div>
-    <div class="row2"><label class="btn fbtn">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden data-fin></label><label class="btn fbtn">🖼 Galería<input type="file" accept="image/*" hidden data-fin></label></div>
+    <label>Fotos (opcional, puedes subir varias)</label><div id="ff">${fotoHTML()}</div>
+    <div class="row2"><label class="btn fbtn">📷 Tomar foto<input type="file" accept="image/*" capture="environment" hidden data-fin></label><label class="btn fbtn">🖼 Galería<input type="file" accept="image/*" multiple hidden data-fin></label></div>
     <label>No. de parte</label><div class="q"><input id="i_pn" value="${esc(nuevo?'':v.pn)}" placeholder="Vacío = automático" autocapitalize="characters" style="padding-left:14px"><button class="scan" type="button" data-scanpn aria-label="Escanear">${ESC_IC}</button></div>
     <label>Descripción</label><input id="i_desc" value="${esc(v.desc||'')}" placeholder="Qué es: ej. Sensor fotoeléctrico M18">
     <div class="g2">${nuevo?`<div><label>Cantidad</label><input id="i_cant" type="number" min="0" value="${v.cant}" inputmode="numeric"></div>`:''}<div><label>Mínimo (aviso)</label><input id="i_min" type="number" min="0" value="${v.min||0}" inputmode="numeric"></div></div>
@@ -353,15 +381,15 @@ function formItem(it){
     <div class="err" id="fe"></div><div class="acts"><button data-x>Cancelar</button><button class="ok" id="fok">${nuevo?'Agregar':'Guardar'}</button></div>`, async (e, el) => {
     const li = e.target.closest('[data-li]'); if(li){ li.classList.toggle('on'); lSel[li.classList.contains('on')?'add':'delete'](li.dataset.li); return; }
     const g = e.target.closest('[data-g]'); if(g){ gSel = g.dataset.g; el.querySelector('#fg').innerHTML = gavHTML(); return; }
-    if(e.target.closest('[data-qf]')){ foto = ''; fotoData = ''; el.querySelector('#ff').innerHTML = ''; return; }
+    const qf = e.target.closest('[data-qf]'); if(qf){ const n = +qf.dataset.qf.slice(1); if(qf.dataset.qf[0]==='o') fotos.splice(n,1); else fotoData.splice(n,1); el.querySelector('#ff').innerHTML = fotoHTML(); return; }
     if(e.target.closest('[data-scanpn]')){ const c = await escanear({titulo:'Escanear número de parte'}); if(c) el.querySelector('#i_pn').value = c.toUpperCase(); return; }
     if(e.target.id === 'fok'){
       const val = k => el.querySelector('#i_'+k)?.value;
-      const datos = {pn: val('pn'), desc: val('desc'), min: +val('min')||0, cat: val('cat'), lineas: [...lSel], marca: val('marca'), equipo: val('equipo'), gaveta: gSel, lugar: val('lugar'), foto};
+      const datos = {pn: val('pn'), desc: val('desc'), min: +val('min')||0, cat: val('cat'), lineas: [...lSel], marca: val('marca'), equipo: val('equipo'), gaveta: gSel, lugar: val('lugar'), fotos: [...fotos]};
       if(!datos.desc.trim()) return el.querySelector('#fe').textContent = 'Escribe la descripción.';
       const b = e.target; b.disabled = true;
       try{
-        if(fotoData){ b.textContent = 'Subiendo foto…'; datos.foto = await subirFoto(fotoData); }
+        if(fotoData.length){ b.textContent = 'Subiendo fotos…'; for(const d of fotoData) datos.fotos.push(await subirFoto(d)); }
         b.textContent = 'Guardando…';
         if(nuevo){ const r = await op({op:'alta', item: {...datos, cant: +val('cant')||0}}); toast(`Agregado: ${r.item.pn}`); }
         else { await op({op:'editar', id: it.id, cambios: datos}); toast('Guardado'); }
@@ -370,8 +398,8 @@ function formItem(it){
     }
   });
   el.querySelectorAll('[data-fin]').forEach(inp => inp.addEventListener('change', async e => {
-    const f = e.target.files[0]; e.target.value = ''; if(!f) return;
-    try{ fotoData = await comprimirImagen(f, {max: 1024, kb: 180}); el.querySelector('#ff').innerHTML = fotoHTML(); }catch(err){ el.querySelector('#fe').textContent = 'No se pudo leer la foto.'; }
+    const fs = [...e.target.files]; e.target.value = ''; if(!fs.length) return;
+    try{ for(const f of fs) fotoData.push(await comprimirImagen(f, {max: 1024, kb: 180})); el.querySelector('#ff').innerHTML = fotoHTML(); }catch(err){ el.querySelector('#fe').textContent = 'No se pudo leer la foto.'; }
   }));
 }
 function formLote(){
@@ -452,5 +480,8 @@ $('out').addEventListener('click', async e => {
   const df = e.target.closest('[data-del-fila]'); if(df) df.parentElement.remove();
 });
 
+/* desde Inicio: /inventario/?q=texto abre la búsqueda ya escrita */
+const qIni = new URLSearchParams(location.search).get('q');
+if(qIni){ F.q = qIni; vista = 'buscar'; modoBusq = 'lista'; }
 cargar().then(pintar).catch(e => $('out').innerHTML = `<div class="empty">${esc(e.message)}</div>`);
 track('vista', {ruta:'inventario/inicio', titulo:'Inventario'});

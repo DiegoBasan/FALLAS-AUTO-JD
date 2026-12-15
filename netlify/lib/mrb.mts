@@ -61,11 +61,13 @@ export function validar(d: any): { ok: true; v: any } | { ok: false; error: stri
   if (v.modelo) partes.push(v.modelo);
   if (falla === "SFR" && linea === "Scorpion") {
     const enf = txt(d.enfoque, 4);
-    if (!["NF", "FF", "IF"].includes(enf)) return { ok: false, error: "Elige el enfoque: NF, FF o IF." };
+    if (!["NF", "FF", "Mid Value"].includes(enf)) return { ok: false, error: "Elige el enfoque: NF, FF o Mid Value." };
     v.enfoque = enf;
-    if (enf === "NF") { v.target = "Mid Value"; }
+    if (enf !== "FF") { v.target = "Mid Value"; }
     else { const t = txt(d.target, 3); if (!TARGETS.includes(t)) return { ok: false, error: "Elige el target: TL, TR, BL, BR o CE." }; v.target = t; }
-    partes.push("SFR", enf, v.target);
+    partes.push("SFR", enf);
+    if (enf === "FF") partes.push(v.target);
+    else if (enf === "NF") partes.push("Mid Value");
   } else if (falla === "SFR" && linea === "Moose") {
     const foco = txt(d.foco, 4);
     if (!["RGB", "NRG"].includes(foco)) return { ok: false, error: "Elige RGB o NRG." };
@@ -79,13 +81,21 @@ export function validar(d: any): { ok: true; v: any } | { ok: false; error: stri
   return { ok: true, v };
 }
 
+/* hora en que se tomó la papeleta (la manda el celular al capturarla); si no viene o no es creíble, queda vacía */
+function papeletaTDe(x: unknown, ref: number): string {
+  const n = Number(x); if (!Number.isFinite(n) || n < ref - 7 * 864e5 || n > ref + 60e3) return "";
+  return new Date(n).toISOString();
+}
 /* piezas: con serie (escaneada) o, en ELK, lente y lens adapter sin código (solo cantidad, sinCod).
    Una pieza sin serie y sin sinCod se descarta. */
-const SIN_COD_OK = ["Lente", "Lens adapter"];
+/* piezas sin código por línea: ELK lente y lens adapter; Scorpion y Gecko solo lens adapter */
+const SIN_COD = { ELK: ["Lente", "Lens adapter"], Scorpion: ["Lens adapter"], Gecko: ["Lens adapter"] } as Record<string, string[]>;
+/* tipo de pieza: uno de la lista, o un nombre libre (otra pieza) de hasta 40 letras */
+const tipoPieza = (x: unknown) => { if (TIPOS_PIEZA.includes(x as string)) return x as string; const t = txt(x, 40); return t.length >= 2 ? t : "Otro"; };
 function piezasDe(d: any, linea: string, sin: boolean) {
   const lista = Array.isArray(d.piezas) ? d.piezas.slice(0, 100) : [];
-  if (sin) return lista.map((p: any) => ({ tipo: TIPOS_PIEZA.includes(p?.tipo) ? p.tipo : "Otro", serie: "" }));
-  return lista.map((p: any) => ({ tipo: TIPOS_PIEZA.includes(p?.tipo) ? p.tipo : "Otro", serie: txt(p?.serie, 80), sinCod: linea === "ELK" && p?.sinCod === true && SIN_COD_OK.includes(p?.tipo) }))
+  if (sin) return lista.map((p: any) => ({ tipo: tipoPieza(p?.tipo), serie: "" }));
+  return lista.map((p: any) => ({ tipo: tipoPieza(p?.tipo), serie: txt(p?.serie, 80), sinCod: p?.sinCod === true && !!SIN_COD[linea]?.includes(p?.tipo) }))
     .filter((p: any) => p.serie || p.sinCod);
 }
 /* lo que se puede cambiar de un registro (linea, falla, piezas…): valida y arma el registro sin tocar la fecha, la persona ni el turno */
@@ -116,7 +126,8 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
       const pr = await precios();
       const dinero = Math.round(piezas.reduce((acc: number, p: any) => acc + (pr[p.tipo] || 0), 0) * 100) / 100;
       const key = `r/${mesDe(t)}/${t.toString(36)}-${rid()}`;
-      const r = { key, t, fecha: new Date(t).toISOString(), dia, turno, num: s.num, nombre: s.nombre, ...v, piezas, dinero, papeleta,
+      const pT = papeletaTDe(d.papeletaT, t);
+      const r = { key, t, fecha: new Date(t).toISOString(), dia, turno, num: s.num, nombre: s.nombre, ...v, piezas, dinero, papeleta, papeletaT: pT,
                   sinSerie: sin, justificacion: sin ? just : "", vista: "scrap", origen: "captura" };
       await st().setJSON(key, r);
       return json({ ok: true, registro: r }, 201);
@@ -198,7 +209,7 @@ export async function mrb(req: Request, ruta: string[], s: Sesion, admin: boolea
       const nueva = txt(d.papeleta, 60).replace(/[^\w-]/g, "");
       const pr = await precios();
       const dinero = Math.round(piezas.reduce((acc: number, p: any) => acc + (pr[p.tipo] || 0), 0) * 100) / 100;
-      const r = { ...previo, ...v, piezas, dinero, papeleta: nueva || previo.papeleta, sinSerie: sin, justificacion: sin ? just : "",
+      const r = { ...previo, ...v, piezas, dinero, papeleta: nueva || previo.papeleta, papeletaT: nueva ? papeletaTDe(d.papeletaT, Date.now()) : (previo.papeletaT || ""), sinSerie: sin, justificacion: sin ? just : "",
                   editado: { t: Date.now(), num: s.num, nombre: s.nombre } };
       await st().setJSON(previo.key, r);
       return json({ ok: true, registro: r });

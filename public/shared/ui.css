@@ -142,3 +142,6 @@ html.modo-test .search input{height:42px!important}
 
 /* Modo Test: el aviso de prueba va debajo de la barra azul, para no tapar sus pestañas */
 html.modo-test #jdPrueba{top:auto !important;bottom:calc(var(--nav-h) + 10px + env(safe-area-inset-bottom)) !important;left:12px !important;transform:none !important}
+
+/* versión de la app, en la esquina (solo informativa) */
+.jver{position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 56px);z-index:30;font:700 10px/1 ui-monospace,Menlo,monospace;color:var(--ink3);opacity:.75;pointer-events:none;letter-spacing:.04em}
