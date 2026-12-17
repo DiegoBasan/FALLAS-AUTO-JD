@@ -95,6 +95,7 @@ svg.mini-bars text{fill:var(--ink3);font:10px Inter,system-ui,sans-serif}
 .resI .rh{display:flex;justify-content:space-between;align-items:baseline;padding:0 4px 6px}.resI .rh b{font-size:13px}.resI .rh span{font-size:12px;color:var(--ink3)}
 .resI .rl{display:grid;gap:6px}.resI .rl a{display:block;padding:9px 11px;border-radius:12px;background:var(--surface2);text-decoration:none;color:inherit}
 .resI .rl a b{display:block;font-size:14px}.resI .rl a span{display:block;font-size:12px;color:var(--ink2)}
+.resI .rb{margin-top:8px}.resI .rb .rh{padding:4px 4px 6px}.resI .rb .rh b{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink2)}
 .resI .rf{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;padding:0 4px;font-size:13px;font-weight:700}.resI .rf a{color:var(--ink)}
 .ap div{padding:7px 9px;border-radius:12px;background:var(--surface2);font-size:12.5px;line-height:1.35}
 .ap b{font-size:12.5px} .ap span{display:block;color:var(--ink2);font-size:11.5px}
@@ -202,30 +203,51 @@ function lev(a, b, max){
 }
 const tokOk = (hay, t) => hay.includes(t) || (t.length >= 4 && hay.split(/[^a-z0-9]+/).some(w => w && lev(w, t, t.length >= 7 ? 2 : 1) <= (t.length >= 7 ? 2 : 1)));
 let qT = 0;
-$('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(buscarVivo, 180); });
+$('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(buscarVivo, 90); });
+/* las fallas de Kasalis y de línea se cargan al enfocar la búsqueda (el navegador las guarda) */
+let FK = null, FL = null, FALLAS_LISTAS = null;
+const cargarFallas = () => FALLAS_LISTAS ||= Promise.all([import('/buscador-kasalis/data/fallas.js'), import('/fallas-linea/data/lineas.js')])
+  .then(([k, l]) => { FK = k.FALLAS || []; FL = l.FALLAS || []; }).catch(() => { FALLAS_LISTAS = null; });
+$('q').addEventListener('focus', () => { cargarFallas(); invEstado().catch(() => {}); }, {once: true});
+const sinMarcas = s => String(s ?? '').replace(/\[\[\w:([^\]]*)\]\]/g, '$1').replace(/\{\{([^}]*)\}\}/g, '$1');
+const cabResI = (t, n) => `<div class="rh"><b>${t}</b><span>${n ? n + ' resultado' + (n === 1 ? '' : 's') : ''}</span></div>`;
 async function buscarVivo(){
   const q = $('q').value.trim(), box = $('resI');
-  if(q.length < 2){ box.hidden = true; box.innerHTML = ''; return; }
-  const toks = norm(q).split(/\s+/).filter(Boolean);
+  if(q.length < 1){ box.hidden = true; box.innerHTML = ''; return; }
+  const qn = norm(q), toks = qn.split(/\s+/).filter(Boolean);
+  const todos = (hay) => toks.every(t => tokOk(hay, t));
+  await cargarFallas();
+  const kas = (FK || []).filter(f => todos(norm([f.titulo, f.corto, (f.codigos || []).join(' '), f.id].join(' ')))).slice(0, 5);
+  const lin = (FL || []).filter(f => todos(norm([f.titulo, f.corto, f.linea, f.maquina, f.id].join(' ')))).slice(0, 5);
   const r = await invEstado().catch(() => null);
-  const hits = r ? (r.items || []).filter(it => toks.every(t => tokOk(norm([it.pn, it.desc, it.cat, it.marca, it.equipo, it.lugar, (it.lineas || []).join(' ')].join(' ')), t))) : [];
+  const inv = r ? (r.items || []).filter(it => todos(norm([it.pn, it.desc, it.cat, it.marca, it.equipo, it.lugar, (it.lineas || []).join(' ')].join(' ')))) : [];
   const cont = [];
-  if(r){ [['Puntas Gecko', 'puntas', PUNTAS], ['Interposers', 'interposers', INTER]].forEach(([tit, k, lista]) => lista.forEach(([id, n]) => {
-    if(toks.every(t => tokOk(norm(tit + ' ' + n + ' contador ok rp ng'), t))) cont.push(`${tit} · ${n}`); })); }
-  const filas = hits.slice(0, 5).map(it => `<a href="/inventario/?q=${encodeURIComponent(q)}"><b>${esc(it.desc)}</b><span>${esc(it.pn)} · ${it.cant} pzas${it.lugar ? ' · ' + esc(it.lugar) : ''}</span></a>`).join('');
-  const cfil = cont.slice(0, 4).map(t => `<a href="/inventario/?q=${encodeURIComponent(q)}"><b>${esc(t)}</b><span>Contador de buenos / malos</span></a>`).join('');
-  box.innerHTML = `<div class="rh"><b>Inventario</b><span>${hits.length + cont.length} resultado${hits.length + cont.length === 1 ? '' : 's'}</span></div>
-    ${filas || cfil ? `<div class="rl">${cfil}${filas}</div>` : '<div class="vacio" style="padding:8px 4px">Nada en el inventario con esa palabra.</div>'}
-    <div class="rf"><a href="/inventario/?q=${encodeURIComponent(q)}">Ver todo en Inventario ›</a><a href="/buscador-kasalis/#s/${encodeURIComponent(q)}">Buscar en fallas Kasalis ›</a></div>`;
+  if(r){ [['Puntas Gecko', PUNTAS], ['Interposers', INTER]].forEach(([tit, lista]) => lista.forEach(([id, n]) => {
+    if(todos(norm(tit + ' ' + n + ' contador ok rp ng'))) cont.push(`${tit} · ${n}`); })); }
+  const codigo = /^-?\d+$/.test(q) ? `<a href="/buscador-kasalis/#${encodeURIComponent(q)}"><b>Código Kasalis ${esc(q)}</b><span>Ir al código en la Kasalis</span></a>` : '';
+  const fila = (href, t, s) => `<a href="${href}"><b>${esc(t)}</b><span>${esc(s)}</span></a>`;
+  const bloque = (tit, filas, mas) => filas ? `<div class="rb">${cabResI(tit, 0)}<div class="rl">${filas}</div>${mas || ''}</div>` : '';
+  const kHTML = kas.map(f => fila(`/buscador-kasalis/#f/${encodeURIComponent(f.id)}`, f.titulo, sinMarcas(f.corto))).join('');
+  const lHTML = lin.map(f => fila(`/fallas-linea/#f/${encodeURIComponent(f.id)}`, f.titulo, sinMarcas([f.linea, f.maquina].filter(Boolean).join(' · ')))).join('');
+  const iHTML = (cfil => cfil)(cont.slice(0, 3).map(t => fila(`/inventario/?q=${encodeURIComponent(q)}`, t, 'Contador de buenos / malos')).join('') + inv.slice(0, 4).map(it => fila(`/inventario/?q=${encodeURIComponent(q)}`, it.desc, `${it.pn} · ${it.cant} pzas${it.lugar ? ' · ' + (cajaDeInv(it) || it.lugar) : ''}`)).join(''));
+  const total = kas.length + lin.length + inv.length + cont.length + (codigo ? 1 : 0);
+  box.innerHTML = `<div class="rh"><b>Resultados</b><span>${total ? total + ' en total' : ''}</span></div>
+    ${codigo ? `<div class="rb"><div class="rl">${codigo}</div></div>` : ''}
+    ${bloque('Fallas Kasalis', kHTML, `<div class="rf"><a href="/buscador-kasalis/#s/${encodeURIComponent(q)}">Ver todas en Kasalis ›</a></div>`)}
+    ${bloque('Fallas de línea', lHTML, `<div class="rf"><a href="/fallas-linea/#s/${encodeURIComponent(q)}">Ver todas de línea ›</a></div>`)}
+    ${iHTML ? `<div class="rb">${cabResI('Inventario', inv.length + cont.length)}<div class="rl">${iHTML}</div><div class="rf"><a href="/inventario/?q=${encodeURIComponent(q)}">Ver todo en Inventario ›</a></div></div>` : ''}
+    ${total ? '' : '<div class="vacio" style="padding:8px 4px">Nada con esa palabra. Prueba con otra o revisa si la escribiste bien.</div>'}`;
   box.hidden = false;
 }
+const cajaDeInv = it => (S_CAJAS_INI || []).find(c => c.id === it.caja)?.nombre || '';
+let S_CAJAS_INI = null;
 
 /* ---------- puntas e interposers (contadores) ---------- */
 const PUNTAS = [['t5','Torx T5 · Bot / Led'],['t8','Torx T8 · Led'],['t9','Torx T9 · Moinsture'],['t20','Torx T20 · Final']];
 const INTER = [['elk','ELK'],['scorpion','Scorpion'],['moose','Moose'],['gecko','Gecko']];
 /* el inventario se pide una sola vez por carga (lo usan los contadores, los movimientos y la búsqueda) */
 let INV = null;
-const invEstado = () => INV ||= api('inv/estado');
+const invEstado = () => INV ||= api('inv/estado').then(r => { S_CAJAS_INI = r.cajas || []; return r; });
 const MV_TXT = {contador:'Conteo', alta:'Alta', entrada:'Entrada', retiro:'Retiro', edicion:'Edición', baja:'Baja', deshacer:'Deshecho', config:'Configuración'};
 async function widgetMov(){
   const r = await invEstado();

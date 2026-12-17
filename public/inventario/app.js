@@ -44,6 +44,81 @@ async function subirFoto(dataUrl){
 function verFoto(src){ const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:96;background:rgba(0,0,0,.94);display:grid;place-items:center;padding:16px'; d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%;border-radius:10px">`; d.onclick = () => d.remove(); document.body.appendChild(d); }
 const bajo = it => it.min > 0 && it.cant <= it.min;
 
+/* ---------- cajas dentro de las gavetas ---------- */
+const CAJA_DIS = {carton:'Caja de cartón', toolbox:'Toolbox gris chica', separador:'Separador plástico', gris:'Caja gris', grande:'Caja grande gris', personal:'Personalizada', area:'Área'};
+const CAJA_TAM = {S:[14,12], M:[20,16], L:[28,24]};   /* ancho y alto por defecto, en % de la gaveta */
+const CAJA_COL = {carton:'#C9A46A', toolbox:'#6B7480', separador:'#8FB8C9', gris:'#8A939E', grande:'#5E6670', personal:'#2F6BFF', area:'#5E6B78'};
+const SECC = [16, 16, 16, 16, 36];   /* gaveta de piso: 5 secciones a lo largo; la de abajo es la más grande */
+const cajasDe = gid => (S.cajas || []).filter(c => c.gaveta === gid);
+const cajaCHIP = (c, sel, pick) => `<button type="button" class="cchip${c.id===sel?' on':''}" ${pick?`data-cajapick="${esc(c.id)}"`:''} style="--c:${esc(c.color)}"><i class="bxm ${esc(c.diseno)}"></i>${esc(c.nombre || CAJA_DIS[c.diseno])}</button>`;
+/* gaveta abierta: en piso se ven las 5 secciones y las cajas en su lugar; en reja / máquina solo la lista */
+function gavetaAbiertaHTML(g, {sel = '', pick = false, editable = false} = {}){
+  const L = cajasDe(g.id);
+  if(g.tipo !== 'piso') return `<div class="cajl">${L.map(c => cajaCHIP(c, sel, pick)).join('') || '<div class="faint" style="font-size:13px">Esta gaveta todavía no tiene cajas.</div>'}</div>`;
+  let top = 0;
+  const secs = SECC.map((h, i) => { const t = `<div class="sec" style="top:${top}%;height:${h}%"><span>${i+1}</span></div>`; top += h; return t; }).join('');
+  const bxs = L.map(c => `<div class="bx ${esc(c.diseno)}${c.id===sel?' on':''}" data-cid="${esc(c.id)}" ${pick?`data-cajapick="${esc(c.id)}"`:''} style="left:${c.x}%;top:${c.y}%;width:${c.w}%;height:${c.h}%;--c:${esc(c.color)}"><em>${esc(c.nombre || CAJA_DIS[c.diseno])}</em></div>`).join('');
+  return `<div class="cajg${editable?' ed':''}" data-gav="${esc(g.id)}">${secs}${bxs}</div>`;
+}
+/* editor de cajas (solo admin): cajas con el dedo; tocar una la abre */
+function cajasCardHTML(){
+  if(!S.permisos.cajas) return '';
+  const gs = S.config.gavetas; if(!gs.length) return '';
+  const g = gav(CG) || gs[0];
+  return `<div class="card cajas-ed"><b style="font-size:16px">Cajas dentro de las gavetas</b>
+    <div class="faint" style="font-size:13px;margin:4px 0 10px">Arrastra cada caja a su lugar. Tocarla la cambia o la borra. Las áreas son zonas punteadas que no se mueven con las cajas.</div>
+    <div class="pick" style="margin-bottom:10px">${gs.map(x => `<button type="button" data-cg="${esc(x.id)}" class="${x.id===g.id?'on':''}">${esc(x.n)}</button>`).join('')}</div>
+    <div id="cajEd">${gavetaAbiertaHTML(g, {editable: true})}</div>
+    <div class="row2" style="margin-top:10px"><button class="btn dk" data-a="caja-nueva" data-g="${esc(g.id)}">＋ Agregar caja</button><span class="faint" style="font-size:12.5px;align-self:center">Las cajas se guardan al soltarlas.</span></div></div>`;
+}
+let CG = null;
+const cajaSheetFor = (c, gid) => {
+  const esNueva = !c, v = c || {id:'', gaveta: gid, nombre:'', diseno:'carton', color: CAJA_COL.carton, w: 20, h: 14, x: 5, y: 5};
+  const el = hoja(`<h2>${esNueva ? 'Nueva caja' : 'Editar caja'}</h2>
+    <label>Nombre</label><input id="cj_n" value="${esc(v.nombre)}" placeholder="Ej. Sensores M18, Caja azul 2">
+    <label>Diseño</label><div class="pick" id="cj_d">${Object.keys(CAJA_DIS).map(k => `<button type="button" data-d="${k}" class="${v.diseno===k?'on':''}">${CAJA_DIS[k]}</button>`).join('')}</div>
+    <label>Tamaño</label><div class="pick" id="cj_t">${Object.keys(CAJA_TAM).map(k => `<button type="button" data-t="${k}" class="${(v.w===CAJA_TAM[k][0]&&v.h===CAJA_TAM[k][1])?'on':''}">${k==='S'?'Chica':k==='M'?'Mediana':'Grande'}</button>`).join('')}</div>
+    <label>Color</label><input id="cj_c" type="color" value="${v.color}" style="width:72px;height:44px;padding:4px;border-radius:12px">
+    <div class="err" id="fe"></div><div class="acts">${esNueva ? '' : '<button type="button" class="no" data-del>Borrar caja</button>'}<button data-x>Cancelar</button><button class="ok" data-ok>Guardar</button></div>`,
+    async (e, el) => {
+      const d = e.target.closest('[data-d]'); if(d){ const k = d.dataset.d; el.querySelectorAll('#cj_d button').forEach(b => b.classList.toggle('on', b === d)); el.querySelector('#cj_c').value = CAJA_COL[k] || v.color; el.dataset.dis = k; return; }
+      const t = e.target.closest('[data-t]'); if(t){ el.dataset.tam = t.dataset.t; el.querySelectorAll('#cj_t button').forEach(b => b.classList.toggle('on', b === t)); return; }
+      if(e.target.closest('[data-del]')){ if(!confirm('¿Borrar esta caja? Los materiales que estén en ella quedan sin caja.')) return; try{ const r = await api('cajas', {method:'POST', body: JSON.stringify({op:'borrar', id: v.id})}); S.cajas = r.cajas; el.remove(); toast('Caja borrada'); pintar(); }catch(err){ el.querySelector('#fe').textContent = err.message; } return; }
+      if(e.target.closest('[data-ok]')){
+        const dis = el.dataset.dis || v.diseno, tam = CAJA_TAM[el.dataset.tam || (v.w === CAJA_TAM.M[0] ? 'M' : v.w === CAJA_TAM.L[0] ? 'L' : v.w === CAJA_TAM.S[0] ? 'S' : 'M')];
+        const caja = {id: v.id, gaveta: v.gaveta, nombre: el.querySelector('#cj_n').value.trim(), diseno: dis, color: el.querySelector('#cj_c').value, x: v.x, y: v.y, w: tam[0], h: tam[1]};
+        const b = e.target; b.disabled = true;
+        try{ const r = await api('cajas', {method:'POST', body: JSON.stringify({op:'guardar', caja})}); S.cajas = r.cajas; el.remove(); toast('Caja guardada'); pintar(); }
+        catch(err){ el.querySelector('#fe').textContent = err.message; b.disabled = false; }
+      }
+    });
+  el.querySelector('#cj_n').focus();
+};
+/* arrastre de cajas en el editor */
+let DRAG = null;
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('#cajEd .bx'); if(!b) return;
+  const r = b.closest('.cajg').getBoundingClientRect();
+  DRAG = {el: b, r, id: b.dataset.cid, x0: e.clientX, y0: e.clientY, moved: false,
+    off: (e.clientX - r.left) / r.width * 100 - parseFloat(b.style.left), offY: (e.clientY - r.top) / r.height * 100 - parseFloat(b.style.top)};
+});
+document.addEventListener('pointermove', e => {
+  if(!DRAG) return; const {el, r} = DRAG;
+  if(!DRAG.moved && Math.hypot(e.clientX - DRAG.x0, e.clientY - DRAG.y0) < 4) return;
+  DRAG.moved = true; e.preventDefault();
+  const w = parseFloat(el.style.width), h = parseFloat(el.style.height);
+  const x = Math.round(Math.min(100 - w, Math.max(0, (e.clientX - r.left) / r.width * 100 - DRAG.off))), y = Math.round(Math.min(100 - h, Math.max(0, (e.clientY - r.top) / r.height * 100 - DRAG.offY)));
+  el.style.left = x + '%'; el.style.top = y + '%';
+}, {passive: false});
+document.addEventListener('pointerup', async e => {
+  if(!DRAG) return; const d = DRAG; DRAG = null;
+  if(!d.moved){ const c = S.cajas.find(x => x.id === d.id); if(c) cajaSheetFor(c, c.gaveta); return; }
+  const c = S.cajas.find(x => x.id === d.id); if(!c) return;
+  c.x = parseFloat(d.el.style.left); c.y = parseFloat(d.el.style.top);
+  try{ const r = await api('cajas', {method:'POST', body: JSON.stringify({op:'mover', id: d.id, caja: {...c}})}); S.cajas = r.cajas; }
+  catch(err){ toast(err.message); pintar(); }
+});
+
 /* ---------- dibujo de gavetas (fijo, solo para reconocerlas) ---------- */
 export function gavSVG(g, {alto=96} = {}){
   if(!g) return '';
@@ -88,7 +163,8 @@ export function gavSVG(g, {alto=96} = {}){
     <rect x="${W/2-14}" y="20" width="28" height="10" rx="2" fill="#E9EBEE"/>
     <rect x="10" y="${H-10}" width="14" height="8" fill="#6B7079"/><rect x="${W-24}" y="${H-10}" width="14" height="8" fill="#6B7079"/></svg>`;
 }
-const lugarTxt = it => [gav(it.gaveta)?.n || '', it.lugar].filter(Boolean).join(' · ');
+const cajaDe = id => (S.cajas || []).find(c => c.id === id);
+const lugarTxt = it => [gav(it.gaveta)?.n || '', cajaDe(it.caja)?.nombre || '', it.lugar].filter(Boolean).join(' · ');
 const TIPO_GAV = {piso:'Gaveta de piso (2 puertas)', reja:'Reja con cajas (3 niveles)', maquina:'Máquina (Kasalis)'};
 
 /* ---------- piezas ---------- */
@@ -283,6 +359,7 @@ function vConfig(){
   return `<div class="cfg"><div class="card"><b style="font-size:16px">Gavetas y lugares</b><div class="faint" style="font-size:13px;margin:4px 0 10px">El dibujo es solo para reconocerla: de piso (2 puertas), reja con cajas o máquina.</div>
       <div id="cGav">${c.gavetas.map(gavFila).join('')}</div><button class="btn" data-a="c-gav">＋ Agregar gaveta</button>
       <div class="gav" style="margin-top:12px">${c.gavetas.map(g=>`<button type="button" disabled>${gavSVG(g,{alto:90})}${esc(g.n)}</button>`).join('')}</div></div>
+    ${cajasCardHTML()}
     <div class="card"><b style="font-size:16px">Categorías</b> <span class="faint" style="font-size:13px">(una por renglón)</span><textarea id="cCat">${esc(c.categorias.join('\n'))}</textarea></div>
     <div class="card"><b style="font-size:16px">Líneas</b> <span class="faint" style="font-size:13px">(una por renglón)</span><textarea id="cLin" style="min-height:110px">${esc(c.lineas.join('\n'))}</textarea></div>
     <div class="card row2"><button class="btn dk" data-a="c-ok">Guardar configuración</button>${S.permisos.admin?'<a class="btn" href="/admin/#usuarios" style="text-decoration:none">👥 Usuarios y niveles ›</a>':''}
@@ -362,9 +439,16 @@ function elegir(titulo, cb){
     el.querySelector('#el').innerHTML = S.items.filter(it => q.every(t => norm([it.pn,it.desc,it.marca,it.cat].join(' ')).includes(t))).slice(0,40).map(itemHTML).join('') || '<div class="empty">Nada coincide.</div>'; };
   el.querySelector('#eq').addEventListener('input', pint); pint(); el.querySelector('#eq').focus();
 }
+let FCAJA = '';
+let GSEL_ACT = null;   /* gaveta elegida en el formulario (la pone formItem) */
+function cajaPickHTML(){
+  const g = GSEL_ACT;
+  return g ? `<div class="pick" style="margin-bottom:8px"><button type="button" data-sincaja class="${!FCAJA?'on':''}">Sin caja / a granel</button></div>${gavetaAbiertaHTML(g, {sel: FCAJA, pick: true})}` : '<div class="faint" style="font-size:13px">Primero elige la gaveta.</div>';
+}
 function formItem(it){
   const nuevo = !it, v = it || {lineas: F.linea?[F.linea]:[], gaveta: F.gaveta || S.config.gavetas[0]?.id, cant:1, min:0};
   let gSel = v.gaveta, lSel = new Set(v.lineas||[]), fotos = [...fotosDe(v)], fotoData = [];
+  FCAJA = v.caja || ''; GSEL_ACT = gav(gSel) || null;
   const gavHTML = () => S.config.gavetas.map(g=>`<button type="button" data-g="${esc(g.id)}" class="${g.id===gSel?'on':''}">${gavSVG(g,{alto:96})}${esc(g.n)}</button>`).join('');
   const fotoHTML = () => [...fotos.map((f,i)=>`<div class="fprev"><img src="${fotoUrl(f)}" alt=""><button type="button" data-qf="o${i}">✕ Quitar</button></div>`), ...fotoData.map((d,i)=>`<div class="fprev"><img src="${d}" alt=""><button type="button" data-qf="n${i}">✕ Quitar</button></div>`)].join('');
   const el = hoja(`<h2>${nuevo?'Agregar material':'Editar material'}</h2><div class="sub">${nuevo?'Si no tiene número de parte, déjalo vacío y se genera uno interno (AUT-00001…).':esc(v.pn)}</div>
@@ -377,15 +461,17 @@ function formItem(it){
     <label>Línea(s) <span style="text-transform:none;letter-spacing:0;font-weight:600">(puedes elegir varias)</span></label><div class="pick" id="fli">${S.config.lineas.map(l=>`<button type="button" data-li="${esc(l)}" class="${lSel.has(l)?'on':''}">${esc(l)}</button>`).join('')}</div>
     <div class="g2"><div><label>Marca</label><input id="i_marca" value="${esc(v.marca||'')}"></div><div><label>Equipo</label><input id="i_equipo" value="${esc(v.equipo||'')}" placeholder="Dónde se usa"></div></div>
     <label>¿Dónde se guarda?</label><div class="gav" id="fg">${gavHTML()}</div>
+    <label>Caja o área <span style="text-transform:none;letter-spacing:0;font-weight:600">(opcional)</span></label><div id="fcaja">${cajaPickHTML()}</div>
     <label>Lugar dentro (caja, bin, bolsa…)</label><input id="i_lugar" value="${esc(v.lugar||'')}" placeholder="Ej. caja azul, bolsa de pogos">
     <div class="err" id="fe"></div><div class="acts"><button data-x>Cancelar</button><button class="ok" id="fok">${nuevo?'Agregar':'Guardar'}</button></div>`, async (e, el) => {
     const li = e.target.closest('[data-li]'); if(li){ li.classList.toggle('on'); lSel[li.classList.contains('on')?'add':'delete'](li.dataset.li); return; }
-    const g = e.target.closest('[data-g]'); if(g){ gSel = g.dataset.g; el.querySelector('#fg').innerHTML = gavHTML(); return; }
+    const g = e.target.closest('[data-g]'); if(g){ if(g.dataset.g !== gSel){ FCAJA = ''; } gSel = g.dataset.g; GSEL_ACT = gav(gSel) || null; el.querySelector('#fg').innerHTML = gavHTML(); el.querySelector('#fcaja').innerHTML = cajaPickHTML(); return; }
+    const cp = e.target.closest('[data-cajapick],[data-sincaja]'); if(cp){ FCAJA = cp.dataset.cajapick || ''; el.querySelector('#fcaja').innerHTML = cajaPickHTML(); return; }
     const qf = e.target.closest('[data-qf]'); if(qf){ const n = +qf.dataset.qf.slice(1); if(qf.dataset.qf[0]==='o') fotos.splice(n,1); else fotoData.splice(n,1); el.querySelector('#ff').innerHTML = fotoHTML(); return; }
     if(e.target.closest('[data-scanpn]')){ const c = await escanear({titulo:'Escanear número de parte'}); if(c) el.querySelector('#i_pn').value = c.toUpperCase(); return; }
     if(e.target.id === 'fok'){
       const val = k => el.querySelector('#i_'+k)?.value;
-      const datos = {pn: val('pn'), desc: val('desc'), min: +val('min')||0, cat: val('cat'), lineas: [...lSel], marca: val('marca'), equipo: val('equipo'), gaveta: gSel, lugar: val('lugar'), fotos: [...fotos]};
+      const datos = {pn: val('pn'), desc: val('desc'), min: +val('min')||0, cat: val('cat'), lineas: [...lSel], marca: val('marca'), equipo: val('equipo'), gaveta: gSel, lugar: val('lugar'), fotos: [...fotos], caja: FCAJA};
       if(!datos.desc.trim()) return el.querySelector('#fe').textContent = 'Escribe la descripción.';
       const b = e.target; b.disabled = true;
       try{
@@ -451,6 +537,7 @@ $('out').addEventListener('click', async e => {
   const gd = e.target.closest('[data-gfdel]');
   if(gd && confirm('¿Quitar esta foto de la gaveta?')){ try{ const r = await api('gfoto', {method:'POST', body: JSON.stringify({gaveta: gavFoto, quitar: gd.dataset.gfdel})}); S.gfotos[gavFoto] = r.fotos; pintar(); }catch(err){ alert(err.message); } return; }
   const ct = e.target.closest('[data-cont]'); if(ct) return formCont(ct.dataset.cont, ct.dataset.t);
+  const cgb = e.target.closest('[data-cg]'); if(cgb){ CG = cgb.dataset.cg; return pintar(); }
   const it = e.target.closest('[data-it]');
   if(it){ if(lote){ lote.has(it.dataset.it) ? lote.delete(it.dataset.it) : lote.add(it.dataset.it); return pintar(); } return verItem(it.dataset.it); }
   const a = e.target.closest('[data-a]'); if(!a) return;
@@ -468,6 +555,7 @@ $('out').addEventListener('click', async e => {
   if(k==='lote'){ lote = lote ? null : new Set(); pintar(); }
   if(k==='lote-todo'){ filtrar(S.items).forEach(i=>lote.add(i.id)); pintar(); }
   if(k==='lote-ok') formLote();
+  if(k==='caja-nueva') return cajaSheetFor(null, a.dataset.g);
   if(k==='c-gav') $('cGav').insertAdjacentHTML('beforeend', gavFila({id:'', n:'', tipo:'piso'}));
   if(k==='scan'){ const v = await escanear({}); if(!v) return; const x = porCodigo(v); F.q = v; if(vista==='inicio') vista = 'buscar'; modoBusq = 'lista'; await pintar(); if(x) verItem(x.id); else toast('Ningún número de parte igual; busqué el texto'); return; }
   if(k==='c-ok'){

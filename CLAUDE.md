@@ -119,3 +119,11 @@ Kasalis `#FF7F66` · Gecko `#8B5CF6` · Moose `#F08C00` · Scorpion `#2F6BFF` ·
 - **Mantenimiento:** los videos se numeran en el orden del flujo (`vn`, badge arriba a la izquierda). "▶ Ver los videos en orden" reproduce uno tras otro; al acabar, "↻ Volver a reproducir" los deja en bucle. Se pueden pegar fotos y videos del portapapeles en el editor.
 - **Inicio:** buscador en vivo que también busca en el inventario (y puntas / interposers); widget "Últimos movimientos" en la columna de inventario.
 - **Pendiente (no hecho en esta iteración):** mover flechas y círculos ya puestos en la anotación; editar y borrar entradas del historial (solo Diego); mejora de escaneo en MRB (falta el archivo de referencia); velocidad general de búsqueda y menús.
+
+## Cajas, búsqueda en vivo y menú más rápido (dic-2026, v37)
+- **Cajas dentro de las gavetas** (`/inventario/`): blob `cajas` = [{id, gaveta, nombre, diseno, color, x, y, w, h}] (x/y/w/h en % de la gaveta). Diseños: `carton`, `toolbox`, `separador`, `gris`, `grande`, `personal` (color libre), `area` (zona punteada). Solo el **admin** (con contraseña) las crea, mueve y borra: `POST /api/inv/cajas` con `op: guardar | mover | borrar`. Borrar una caja deja sin caja a sus materiales. `estado` devuelve `cajas` y `permisos.cajas`.
+- **Gaveta de piso** se dibuja abierta con 5 secciones (la de abajo es la más grande); las cajas se acomodan arrastrándolas en el editor de Configuración. Reja y máquina solo muestran la lista de cajas.
+- **Material:** campo `caja` (id). Al elegir la gaveta en el formulario aparecen sus cajas para escoger; "Sin caja / a granel" es opcional. Si cambia la gaveta y no se elige caja, la caja se quita.
+- **Inicio:** la búsqueda en vivo muestra fallas de Kasalis (`/buscador-kasalis/#f/<id>`), fallas de línea (`/fallas-linea/#f/<id>`), inventario y contadores, sin Enter. Las fallas se cargan al enfocar el buscador.
+- **Menú flotante:** al tocar un botón se precarga la sección; el service worker muestra la página guardada al instante y la actualiza por detrás (la siguiente visita sale actualizada).
+- **Pendiente:** sección "Equipos John Deere" en Consulta y administración (falta la tabla de equipos).

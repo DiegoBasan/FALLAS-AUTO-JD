@@ -200,6 +200,33 @@ h3.lb{margin:18px 4px 8px;font-size:12px;font-weight:800;letter-spacing:.05em;te
 .fadd{width:100%;margin:6px 0 8px;height:54px;border-radius:16px;border:1.5px dashed var(--line);background:var(--surface2);color:var(--ink);font:inherit;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
 .fadd svg{width:22px;height:22px}
 .gvlbl{display:flex;align-items:center;gap:10px;margin:4px 0 6px;color:var(--ink3);font-size:13px}.gvlbl svg{height:40px;width:auto}
+
+/* cajas dentro de las gavetas: diseños sencillos; la gaveta de piso se ve abierta con 5 secciones */
+.cajg{position:relative;width:100%;aspect-ratio:3/2;background:var(--surface2);border:2px solid var(--line);border-radius:12px;overflow:hidden;margin:4px 0}
+.cajg .sec{position:absolute;left:0;right:0;border-bottom:2px dashed color-mix(in srgb,var(--ink3) 45%,transparent)}
+.cajg .sec:last-child{border-bottom:0}
+.cajg .sec span{position:absolute;left:6px;top:4px;font-size:11px;font-weight:800;color:var(--ink3)}
+.cajg .bx{position:absolute;touch-action:none}
+.cajg.ed .bx{cursor:grab}
+.cajl{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.bx{box-sizing:border-box;border-radius:6px;background:var(--c);box-shadow:inset 0 -3px 0 rgba(0,0,0,.18);display:grid;place-items:center;overflow:hidden;cursor:pointer;border:1px solid rgba(0,0,0,.18);min-width:34px;min-height:26px}
+.bx em{font-style:normal;font-size:11px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);padding:2px 3px;text-align:center;line-height:1.1;word-break:break-word}
+.bx.on{outline:3px solid var(--ink);outline-offset:2px}
+.bx.carton{border-radius:3px;background:var(--c)}
+.bx.carton::before{content:'';position:absolute;left:0;right:0;top:38%;height:14%;background:rgba(255,255,255,.4)}
+.bx.toolbox{border-radius:8px 8px 4px 4px;overflow:visible}
+.bx.toolbox::after{content:'';position:absolute;left:30%;right:30%;top:-16%;height:30%;border:3px solid var(--c);border-bottom:0;border-radius:6px 6px 0 0;box-sizing:border-box}
+.bx.separador{background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 2px,transparent 2px 33%) ,color-mix(in srgb,var(--c) 30%,transparent);border:1.5px solid color-mix(in srgb,var(--c) 85%,#000);box-shadow:none}
+.bx.separador em{color:var(--ink);text-shadow:none}
+.bx.grande{border-radius:4px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2)}
+.bx.personal{border-radius:12px}
+.bx.area{background:color-mix(in srgb,var(--c) 10%,transparent);border:2px dashed var(--c);box-shadow:none;border-radius:8px}
+.bx.area em{color:var(--ink);text-shadow:none}
+.cchip{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);border-radius:99px;padding:7px 12px 7px 8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.cchip.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.bxm{display:inline-block;width:20px;height:15px;border-radius:3px;background:var(--c)}
+.bxm.toolbox{border-radius:5px 5px 2px 2px}.bxm.separador{background:color-mix(in srgb,var(--c) 30%,transparent);border:1px solid var(--c)}.bxm.area{background:transparent;border:1.5px dashed var(--c)}
+.cajas-ed .cajg{cursor:default}
 </style></head><body><main>
 <div class="top"><h1>Inventario</h1><button class="round" id="btnCfg" data-bar hidden title="Configuración" aria-label="Configuración"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button><button class="round" data-theme-toggle data-bar></button></div>
 <nav class="seg" id="seg">

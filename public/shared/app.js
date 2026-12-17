@@ -26,7 +26,7 @@
     inv:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>'
   };
   /* versión de la app (la misma que CACHE en sw.js): se ve en una esquina para saber qué se está usando */
-  var VERSION = 'v36';
+  var VERSION = 'v37';
   var ITEMS = [
     ['inicio','Inicio','/','var(--ink)'],
     ['kasalis','Kasalis','/buscador-kasalis/','#FF7F66'],
@@ -75,6 +75,8 @@
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+I[it[0]]+'</svg><span>'+it[1]+'</span></a>';
     }).join('');
     // tocar la sección en la que ya estás = regresar a su inicio (como en las apps)
+    // al tocar (antes de soltar) se precarga la sección: al soltar ya está lista
+    nav.addEventListener('pointerdown', function(e){ var a = e.target.closest('a'); if(a && !a.classList.contains('on')) fetch(a.href, {credentials:'same-origin'}).catch(function(){}); }, {passive:true});
     nav.addEventListener('click', function(e){
       var a = e.target.closest('a'); if(!a) return;
       if(a.classList.contains('on') && a.pathname === location.pathname){ e.preventDefault(); if(location.hash){ location.hash=''; } window.scrollTo({top:0, behavior:'smooth'}); }

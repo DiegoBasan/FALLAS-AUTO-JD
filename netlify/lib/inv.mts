@@ -11,7 +11,7 @@ import { rango, type Sesion } from "./auth.mts";
 type Item = {
   id: string; pn: string; auto: boolean; desc: string; cant: number; min: number;
   cat: string; lineas: string[]; marca: string; equipo: string;
-  gaveta: string; lugar: string; foto: string; fotos?: string[]; creado: string; act: string; por: string;
+  gaveta: string; caja?: string; lugar: string; foto: string; fotos?: string[]; creado: string; act: string; por: string;
 };
 type Doc = { seq: number; items: Record<string, Item> };
 
@@ -69,6 +69,17 @@ async function getConfig(): Promise<typeof CONFIG_BASE> {
     gavetas: (c.gavetas || CONFIG_BASE.gavetas).map((g: any) => ({ id: g.id, n: g.n, tipo: TIPOS_GAV.includes(g.tipo) ? g.tipo : "piso" })) };
 }
 
+/* cajas: dibujo de cada caja dentro de su gaveta (secciones de la gaveta de piso, áreas, etc.). Solo el admin las cambia. */
+const DISENOS = ["carton", "toolbox", "separador", "gris", "grande", "personal", "area"];
+const cfgGavetaIds = (c: { gavetas: { id: string }[] }) => c.gavetas.map(g => g.id);
+async function getCajas(): Promise<any[]> { return ((await st().get("cajas", { type: "json" })) as any[]) || []; }
+function limpiarCaja(x: any, prev?: any) {
+  const n = (v: unknown, a: number, b: number, def: number) => { const k = Number(v); return Number.isFinite(k) ? Math.min(b, Math.max(a, k)) : def; };
+  return { id: prev?.id || txt(x?.id, 30).replace(/[^\w-]/g, "") || "c" + rid(), gaveta: txt(x?.gaveta, 40),
+    nombre: txt(x?.nombre, 60), diseno: DISENOS.includes(x?.diseno) ? x.diseno : "carton",
+    color: /^#[0-9a-fA-F]{6}$/.test(String(x?.color)) ? String(x.color) : "#C9A46A",
+    x: n(x?.x, 0, 100, 5), y: n(x?.y, 0, 100, 5), w: n(x?.w, 4, 100, 20), h: n(x?.h, 4, 100, 14) };
+}
 async function movimiento(m: Record<string, unknown>, s: Sesion) {
   const t = Date.now(), key = `m/${mes()}/${t.toString(36)}-${rid()}`;
   const mv = { key, t, fecha: new Date(t).toISOString(), num: s.num, nombre: s.nombre, ...m };
@@ -97,11 +108,14 @@ function limpiarItem(d: any, cfg: typeof CONFIG_BASE, base?: Item): Omit<Item, "
     min: Math.max(0, num(d.min ?? base?.min)), cat: txt(d.cat ?? base?.cat, 80),
     lineas: (Array.isArray(d.lineas) ? d.lineas : base?.lineas || []).map((x: unknown) => txt(x, 30)).filter(Boolean).slice(0, 10),
     marca: txt(d.marca ?? base?.marca, 80), equipo: txt(d.equipo ?? base?.equipo, 120),
-    gaveta: g ? g.id : txt(base?.gaveta, 40), lugar: txt(d.lugar ?? base?.lugar, 120),
+    gaveta: g ? g.id : txt(base?.gaveta, 40),
+    /* caja dentro de la gaveta; si cambian de gaveta y no mandan caja, se quita (la caja era de la otra gaveta) */
+    caja: d.caja !== undefined ? txt(d.caja, 40).replace(/[^\w-]/g, "") : (g && base && g.id !== base.gaveta ? "" : txt(base?.caja, 40)),
+    lugar: txt(d.lugar ?? base?.lugar, 120),
     foto: fotos[0] || "", fotos,
   };
 }
-const CAMPOS: (keyof Item)[] = ["pn", "desc", "cant", "min", "cat", "lineas", "marca", "equipo", "gaveta", "lugar", "foto", "fotos"];
+const CAMPOS: (keyof Item)[] = ["pn", "desc", "cant", "min", "cat", "lineas", "caja", "marca", "equipo", "gaveta", "lugar", "foto", "fotos"];
 
 export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolean): Promise<Response> {
   const [a] = ruta; const M = req.method;
@@ -110,7 +124,7 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
   try {
     if (a === "estado" && M === "GET") {
       const [{ doc }, config, ultimos, ip, pu] = await Promise.all([leerDoc(), getConfig(), movs({ meses: 2, limite: 15 }), st().get("interposers", { type: "json" }), st().get("puntas", { type: "json" })]);
-      return json({ config, items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, gfotos: (await st().get("gfotos", { type: "json" })) || {}, permisos: { agregar: true, editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
+      return json({ config, cajas: await getCajas(), items: Object.values(doc.items), ultimos, interposers: { ...base(GRUPOS.interposers.tipos), ...(ip as any || {}) }, puntas: { ...base(GRUPOS.puntas.tipos), ...(pu as any || {}) }, gfotos: (await st().get("gfotos", { type: "json" })) || {}, permisos: { agregar: true, cajas: admin, editar: puede("tecnico"), config: puede("ingeniero"), admin, nivelAdmin: s.nivel === "admin", num: s.num } });
     }
     /* fotos de gaveta: una general o por sección (varias piezas en una foto); técnico o más */
     if (a === "gfoto" && M === "POST") {
@@ -135,6 +149,25 @@ export async function inv(req: Request, ruta: string[], s: Sesion, admin: boolea
     if (a === "movs" && M === "GET") {
       const u = new URL(req.url);
       return json({ movs: await movs({ meses: Math.min(24, num(u.searchParams.get("meses"), 3) || 3), item: u.searchParams.get("item") || undefined, limite: 2000 }) });
+    }
+    if (a === "cajas" && M === "POST") {
+      if (!admin) return err("Solo el admin cambia las cajas (con su contraseña).", 403);
+      const d = await body(); const lista = await getCajas();
+      if (d.op === "borrar") {
+        const quitada = lista.find(x => x.id === d.id); if (!quitada) return err("Esa caja ya no existe.", 404);
+        await st().setJSON("cajas", lista.filter(x => x.id !== d.id));
+        await mutar(doc => { for (const it of Object.values(doc.items)) if (it.caja === d.id) it.caja = ""; });
+        return json({ ok: true, cajas: lista.filter(x => x.id !== d.id) });
+      }
+      if (d.op === "guardar" || d.op === "mover") {
+        const prev = lista.find(x => x.id === d.caja?.id || x.id === d.id);
+        const c = limpiarCaja(d.caja || { ...prev, ...d }, prev);
+        if (!c.gaveta || !(cfgGavetaIds(await getConfig())).includes(c.gaveta)) return err("Esa gaveta no existe.");
+        const nueva = prev ? lista.map(x => x.id === prev.id ? { ...x, ...c } : x) : [...lista, c];
+        await st().setJSON("cajas", nueva);
+        return json({ ok: true, cajas: nueva, caja: c });
+      }
+      return err("Operación inválida.");
     }
     if (a === "config") {
       if (M === "GET") return json({ config: await getConfig() });

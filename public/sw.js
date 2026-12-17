@@ -6,7 +6,7 @@
    - Páginas: red primero, pero si tarda más de 2.5 s o no hay red, sale lo guardado.
    - Al volver la señal, la app avisa ('refrescar') y se vuelve a bajar lo que haya cambiado o falte.
    - La API (/api), el login y el panel admin nunca se guardan, salvo las fotos (/api/foto) y las instrucciones que ya viste. */
-const CACHE = 'jdf-v36';
+const CACHE = 'jdf-v37';
 const FOTOS = 'jdf-fotos';   // fotos de instrucciones/aportaciones (/api/foto/<id>): no cambian, se guardan al verlas
 const FONTS = 'jdf-fonts';
 const CORE = ['/', '/buscador-kasalis/', '/fallas-linea/', '/docs/', '/cuenta/', '/instrucciones/', '/instrucciones/app.js', '/shared/instr.js', '/inventario/', '/inventario/app.js', '/mrb/', '/mrb/app.js', '/mantenimiento/', '/mantenimiento/app.js', '/shared/video.js', '/shared/escaner.js', '/vendor/zxing-wasm-reader.js', '/vendor/zxing_reader.wasm',
@@ -58,9 +58,9 @@ self.addEventListener('fetch', e => {
       const red = deRed(req, c);
       const guardado = await c.match(req, {ignoreSearch: true});
       if (!guardado) return red.catch(() => c.match('/'));
-      const lento = new Promise(res => setTimeout(() => res(guardado), 2500));
+      /* ya guardada: se muestra al instante y se actualiza por detrás (la próxima vez sale la nueva) */
       e.waitUntil(red.catch(() => null));
-      return Promise.race([red.catch(() => guardado), lento]);
+      return guardado;
     }));
     return;
   }
